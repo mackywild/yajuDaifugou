@@ -465,6 +465,8 @@
       body.game-active .cutin-route{font-size:1rem;padding:7px 20px}
     }
   </style>
+  <link rel="stylesheet" href="/assets/macky-ui/2.0.3/style.css">
+  <link rel="stylesheet" href="/assets/macky-ui/2.0.3/yaju-theme.css">
 </head>
 <body>
 <div class="app-bg"></div>
@@ -790,6 +792,25 @@ const COSMETICS=[
   {id:'effect_soft_glow',name:'ソフトグロー',category:'EFFECT',symbol:'✦',description:'カード提出時に淡く光るシンプルなプレイエフェクト。'}
 ];
 let progress=loadProgress();
+let sharedUI=null;
+
+// Optional local UI runtime. The existing game still starts if assets cannot load.
+async function initSharedUI(){
+  let timer;
+  try{
+    const module=await Promise.race([import('/assets/macky-ui/2.0.3/yaju-adapter.js'),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Macky UI load timeout')),2500);})]);
+    sharedUI=module.createYajuUI(document.body);
+  }catch(error){console.warn('Macky UI unavailable; using existing UI',error);}
+  finally{clearTimeout(timer);}
+}
+function uiButton(label,variant,onClick){
+  if(sharedUI)return sharedUI.button(label,variant,onClick);
+  const b=document.createElement('button');b.type='button';b.className='btn '+variant;b.textContent=label;b.onclick=onClick;return b;
+}
+async function uiConfirm(message){
+  if(sharedUI){try{return await sharedUI.confirm(message);}catch(error){console.warn('Macky UI confirm unavailable',error);}}
+  return window.confirm(message);
+}
 let firebaseWebEnabled=false;
 let maintenanceVisible=false;
 let maintenancePollRunning=false;
@@ -941,6 +962,7 @@ function showOnly(id){
   document.body.classList.toggle('game-active',id==='gameScreen');
 }
 function toast(text,error){
+  if(sharedUI){try{sharedUI.toast(text,error);return;}catch(e){console.warn('Macky UI toast unavailable',e);}}
   const el=byId('toast');
   el.textContent=text;el.className='toast'+(error?' error':'');
   clearTimeout(el._timer);
@@ -1093,7 +1115,7 @@ async function loadFirebaseProgress(){
   }
   const alreadyMigrated=Boolean(localStorage.getItem('yaju.pc.legacyMigratedUid'));
   const hasLegacy=!alreadyMigrated && Boolean(localStorage.getItem(PROGRESS_KEY));
-  const importLegacy=hasLegacy && window.confirm(
+  const importLegacy=hasLegacy && await uiConfirm(
     'このブラウザに旧ゲームデータがあります。現在のGoogleアカウントへ引き継ぎますか？');
   const source=importLegacy?loadProgress():Object.assign(defaultProgress(),{
     displayName:'PLAYER',profileConfigured:false
@@ -1264,10 +1286,11 @@ function renderMission(){
     row.innerHTML='<div class="mission-head"><strong>'+esc(m.title)+'</strong><span style="color:var(--gold);font-weight:1000">'+Math.min(m.progress,m.target)+' / '+m.target+'</span></div>'+
       '<div class="progress-track"><div class="progress-fill" style="width:'+ratio+'%"></div></div>'+
       '<div class="reward-box">報酬 ◆ '+esc(m.itemName)+' ×1</div>';
+    if(sharedUI)sharedUI.progress(row.querySelector('.progress-track'),ratio,100,'ミッション進捗');
     if(m.claimed){
       const status=document.createElement('div');status.className='mini';status.style.color='#78d6a1';status.textContent='プレゼントBOXへ送付済み';row.appendChild(status);
     }else if(m.claimable){
-      const button=document.createElement('button');button.className='btn gold';button.textContent='報酬を受け取る';button.onclick=function(){claimMission(m.id);};row.appendChild(button);
+      row.appendChild(uiButton('報酬を受け取る','gold',function(){claimMission(m.id);}));
     }else{
       const status=document.createElement('div');status.className='mini';status.textContent='進行中';row.appendChild(status);
     }
@@ -1308,6 +1331,7 @@ function renderProfile(){
     '<div class="level-badge">Lv.'+level+'</div></div>'+
     '<div class="progress-track" style="margin-top:14px"><div class="progress-fill" style="width:'+Math.min(100,current*100/required)+'%"></div></div>'+
     '<div class="mini" style="margin-top:6px">'+current+' / '+required+' EXP</div>';
+  if(sharedUI)sharedUI.progress(byId('profileSummary').querySelector('.progress-track'),current,required,'経験値');
   byId('profileStats').innerHTML=statHtml('対戦',progress.stats.totalMatches)+statHtml('勝率',percent(progress.stats.wins,progress.stats.totalMatches))+statHtml('平均順位',averageRank())+
     statHtml('野獣対象',progress.stats.yajuTargets)+statHtml('野獣成功',progress.stats.yajuSuccesses)+statHtml('成功率',percent(progress.stats.yajuSuccesses,progress.stats.yajuTargets));
   byId('challengeStats').innerHTML=statHtml('挑戦',progress.stats.challengeMatches)+statHtml('1位',progress.stats.challengeWins)+statHtml('勝率',percent(progress.stats.challengeWins,progress.stats.challengeMatches));
@@ -1341,12 +1365,10 @@ function openCollection(category){
 function renderCollection(){
   const labels={AVATAR:'アバター',FRAME:'フレーム',CARD_SKIN:'トランプ',EFFECT:'エフェクト'};
   const tabs=byId('collectionTabs');tabs.innerHTML='';
-  Object.keys(labels).forEach(function(category){
-    const button=document.createElement('button');
-    button.className='btn '+(collectionCategory===category?'gold':'dark');
-    button.textContent=labels[category];
-    button.onclick=function(){collectionCategory=category;renderCollection();};
-    tabs.appendChild(button);
+  const selectCategory=function(category){collectionCategory=category;renderCollection();};
+  if(sharedUI)tabs.appendChild(sharedUI.menu(labels,collectionCategory,selectCategory));
+  else Object.keys(labels).forEach(function(category){
+    tabs.appendChild(uiButton(labels[category],collectionCategory===category?'gold':'dark',function(){selectCategory(category);}));
   });
 
   const list=byId('collectionList');list.innerHTML='';
@@ -1359,7 +1381,7 @@ function renderCollection(){
       (count>1?'<div class="mini" style="color:var(--gold)">所持 ×'+count+'</div>':'');
     const status=document.createElement('div');
     if(equipped){status.textContent='装備中';status.style.color='#78d6a1';status.style.fontWeight='1000';}
-    else if(count){const button=document.createElement('button');button.className='btn dark';button.textContent='装備';button.onclick=function(){equipCosmetic(item.id);};status.appendChild(button);}
+    else if(count){status.appendChild(uiButton('装備','dark',function(){equipCosmetic(item.id);}));}
     else status.textContent='未所持';
     row.appendChild(status);list.appendChild(row);
   });
@@ -1408,7 +1430,7 @@ function renderPresent(){
     const row=document.createElement('div');row.className='present-row';
     row.innerHTML='<div class="present-head"><div class="collection-icon">◆</div><div style="flex:1"><strong>'+esc(present.title)+'</strong><div class="mini">'+esc(present.source)+'</div></div></div>'+
       '<div class="reward-box">'+esc(present.itemName)+' <strong style="float:right;color:var(--gold)">×'+present.quantity+'</strong></div>';
-    const receive=document.createElement('button');receive.className='btn gold';receive.textContent='受け取る';receive.onclick=function(){receivePresent(present.id);};row.appendChild(receive);
+    row.appendChild(uiButton('受け取る','gold',function(){receivePresent(present.id);}));
     list.appendChild(row);
   });
 }
@@ -1480,6 +1502,7 @@ function openSetup(mode){
   byId('setupDesc').textContent=challenge?'初期手札に8 + 10を保証。野獣上がりを狙う。':'CPU人数・難易度・特殊ルールを設定';
   byId('setupStartButton').textContent=challenge?'CHALLENGE START ▶':'GAME START ▶';
   byId('setupStartButton').className='btn '+(challenge?'red':'gold')+' wide';
+  if(sharedUI)sharedUI.decorateButton(byId('setupStartButton'));
   byId('ruleYaju').checked=true;
   if(challenge){
     byId('ruleEightCut').checked=true;
@@ -1813,7 +1836,7 @@ function renderRules(state){
   list.push(state.gameMode);
   const el=byId('rulePills');el.innerHTML='';
   list.forEach(function(text){
-    const pill=document.createElement('span');pill.className='pill';pill.textContent=text;el.appendChild(pill);
+    const pill=sharedUI?sharedUI.badge(text):document.createElement('span');pill.classList.add('pill');pill.textContent=text;el.appendChild(pill);
   });
 }
 
@@ -1847,6 +1870,7 @@ function renderResult(state){
     (cloudResultSavedRoomId===state.roomId?'クラウドへ保存済み':'クラウドへ戦績を保存中…'):''):('+'+earned+' EXP 獲得');
   if(firebaseWebEnabled && cloudResultSavedRoomId!==state.roomId)recordCloudResult(state);
   const list=byId('resultList');list.innerHTML='';
+  if(sharedUI){sharedUI.results(list,ranking);return;}
   ranking.forEach(function(p){
     const row=document.createElement('div');row.className='result-row'+(p.rank===1?' first':'');
     row.innerHTML='<div class="rank">#'+(p.rank||'-')+'</div><div style="flex:1"><strong>'+esc(p.playerName)+'</strong>'+
@@ -2286,7 +2310,8 @@ function rankText(rank){
     JACK:'J',QUEEN:'Q',KING:'K',ACE:'A',TWO:'2',JOKER:'JOKER'}[rank]||rank||'';
 }
 
-window.addEventListener('DOMContentLoaded',function(){
+window.addEventListener('DOMContentLoaded',async function(){
+  await initSharedUI();
   setInterval(pollMaintenance,15000);
   if(progress.profileConfigured && !localStorage.getItem('yaju.pc.playerName')){
     playerName=progress.displayName;

@@ -1,0 +1,23 @@
+name: Macky UI Web Integration
+
+on:
+  pull_request:
+    branches: [ develop ]
+    paths:
+      - 'src/main/resources/static/**'
+      - 'tools/yaju-ui-integration.test.mjs'
+      - '.github/workflows/macky-ui-web.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-ui-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tools/yaju-ui-integration.test.mjs
