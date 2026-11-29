@@ -12,7 +12,7 @@
 .mky-ui .yaju-existing-input.mky-input:focus{border-color:var(--gold)}
 .mky-ui .yaju-category-menu.mky-menu{border:0;background:none;padding:0;gap:7px}
 .mky-ui .yaju-category-menu button.btn{padding:8px 11px}
-.mky-ui .pill.mky-badge{font-size:inherit}
+.mky-ui .pill.mky-badge{font-size:.68rem}
 .mky-ui .yaju-progress.mky-progress-wrap{display:block}
 .mky-ui .yaju-progress>.mky-muted{display:none}
 .mky-ui .yaju-progress .mky-progress{display:block;height:9px;border:0;border-radius:999px;overflow:hidden;background:#030605}
@@ -30,4 +30,4 @@
 .mky-ui .yaju-result-grid .mky-table td:first-child{color:var(--gold);font-size:1.3rem;font-weight:900;border-left:1px solid var(--line);border-radius:13px 0 0 13px}
 .mky-ui .yaju-result-grid .mky-table td:last-child{border-right:1px solid var(--line);border-radius:0 13px 13px 0}
 .mky-ui .yaju-result-grid .yaju-result-first td{background:#181509;border-color:var(--gold)}
-@media(max-width:700px){body.mky-ui.game-active #gameScreen .actions .btn{min-height:50px;font-size:.86rem;touch-action:manipulation}body.mky-ui.game-active .mky-notices{bottom:calc(76px + env(safe-area-inset-bottom));width:94vw}}
+@media(max-width:767px){body.mky-ui.game-active #gameScreen .actions .btn{min-height:50px;font-size:.86rem;touch-action:manipulation}body.mky-ui.game-active .mky-notices{bottom:calc(76px + env(safe-area-inset-bottom));width:94vw}}

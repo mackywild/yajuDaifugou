@@ -1,7 +1,7 @@
 // Yaju Daifugou adapter — pinned Macky UI 2.0.3; no game-state ownership.
 import {buttonClass,createButton,createBadge,createMenu,createProgress,createGrid,createUI} from "./index.js";
 const variants={gold:"primary",dark:"secondary",red:"danger",green:"secondary"};
-const variantFor=button=>button.classList.contains("tap")?"primary":button.classList.contains("floor-tile")?"secondary":Object.keys(variants).find(v=>button.classList.contains(v))?variants[Object.keys(variants).find(v=>button.classList.contains(v))]:"secondary";
+const variantFor=button=>button.classList.contains("tap")?"primary":button.classList.contains("floor-tile")?"secondary":variants[Object.keys(variants).find(v=>button.classList.contains(v))]||"secondary";
 export function decorateButton(button){
   for(const name of [...button.classList])if(name==="mky-btn"||name.startsWith("mky-btn--"))button.classList.remove(name);
   button.classList.add(...buttonClass(variantFor(button),button.classList.contains("tap")?"lg":"md").split(" "));
