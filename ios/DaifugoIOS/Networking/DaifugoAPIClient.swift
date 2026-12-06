@@ -110,6 +110,15 @@ final class DaifugoAPIClient {
         )
     }
 
+    /// 終了したマルチ部屋を維持し、次の試合の待機状態に戻す。
+    func rematch(roomId: String) async throws -> GameStateDTO {
+        try await perform(
+            path: "/api/rooms/\(escapePath(roomId))/rematch",
+            method: "POST",
+            body: EmptyBody()
+        )
+    }
+
     func play(roomId: String, cards: [CardDTO]) async throws -> GameStateDTO {
         try await perform(
             path: "/api/rooms/\(escapePath(roomId))/play",
