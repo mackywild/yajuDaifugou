@@ -319,7 +319,38 @@
         font-size:.56rem;
         white-space:nowrap;
       }
+      /* スマホはコンパクトなサマリーから展開。場札と手札の領域を確保する。 */
       body.game-active #gameScreen .play-log{display:none}
+      body.game-active #gameScreen .mobile-play-log{
+        display:block;margin-top:5px;border:1px solid rgba(216,184,90,.27);
+        background:rgba(5,14,10,.95);border-radius:9px;overflow:hidden;
+      }
+      body.game-active #gameScreen .mobile-play-log summary{
+        display:flex;align-items:center;gap:7px;min-height:35px;padding:7px 9px;
+        color:var(--gold2);font-size:.7rem;font-weight:900;cursor:pointer;
+        list-style:none;touch-action:manipulation;
+      }
+      body.game-active #gameScreen .mobile-play-log summary::-webkit-details-marker{display:none}
+      body.game-active #gameScreen .mobile-play-log summary:focus-visible{
+        outline:2px solid var(--gold2);outline-offset:-2px;
+      }
+      body.game-active #gameScreen .mobile-play-log-preview{
+        flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+        white-space:nowrap;color:#b6c5bc;font-weight:500;
+      }
+      body.game-active #gameScreen .mobile-play-log summary:after{
+        content:'▾';font-size:.8rem;transition:transform .15s;
+      }
+      body.game-active #gameScreen .mobile-play-log[open] summary:after{transform:rotate(180deg)}
+      body.game-active #gameScreen .mobile-play-log-list{
+        max-height:min(28dvh,220px);min-height:0;overflow:auto;
+        overscroll-behavior:contain;padding:1px 9px 7px;
+        border-top:1px solid rgba(216,184,90,.15);
+        -webkit-overflow-scrolling:touch;
+      }
+      body.game-active #gameScreen .mobile-play-log-list .log{
+        padding:7px 0;font-size:.7rem;line-height:1.45;overflow-wrap:anywhere;
+      }
       body.game-active #gameScreen #transferNotice{
         margin-top:4px!important;
         padding:6px;
@@ -464,6 +495,8 @@
       body.game-active .cutin-main{font-size:clamp(1.7rem,11vw,3rem)}
       body.game-active .cutin-route{font-size:1rem;padding:7px 20px}
     }
+    /* PC／タブレットのプレイログは従来どおり表示する。 */
+    .mobile-play-log{display:none}
     /* Full-screen, persistent turn prompt; no timeout or backdrop dismissal. */
     .your-turn-notice{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;
       width:100%;min-height:100dvh;border:0;padding:22px;
@@ -781,6 +814,10 @@
           <div id="transferNotice" class="form-section hidden" style="margin-top:12px"></div>
           <div class="hud-title" style="margin-top:16px">PLAY LOG</div>
           <div id="playLog" class="play-log"></div>
+          <details id="mobilePlayLog" class="mobile-play-log">
+            <summary><span>PLAY LOG</span><span id="mobilePlayLogPreview" class="mobile-play-log-preview">履歴なし</span></summary>
+            <div id="mobilePlayLogList" class="mobile-play-log-list"></div>
+          </details>
           <button id="leaveAfterGameButton" class="btn gold wide hidden" style="margin-top:12px" onclick="leaveRoom()">RETURN TO LOUNGE ▶</button>
         </aside>
       </div>
@@ -1976,9 +2013,20 @@ function pushStateLog(state){
 }
 
 function renderLog(){
-  const el=byId('playLog');el.innerHTML='';
-  if(!playLog.length){el.innerHTML='<div class="log">No play log yet.</div>';return;}
-  playLog.forEach(function(line){const row=document.createElement('div');row.className='log';row.textContent=line;el.appendChild(row);});
+  // PCとスマホで同一のログデータを使い、表示だけを分ける。
+  const desktop=byId('playLog');
+  const mobile=byId('mobilePlayLogList');
+  desktop.replaceChildren();
+  mobile.replaceChildren();
+  byId('mobilePlayLogPreview').textContent=playLog.length?playLog[0]:'履歴なし';
+  const lines=playLog.length?playLog:['No play log yet.'];
+  lines.forEach(function(line){
+    const row=document.createElement('div');
+    row.className='log';
+    row.textContent=line;
+    desktop.appendChild(row);
+    mobile.appendChild(row.cloneNode(true));
+  });
 }
 
 function renderResult(state){
