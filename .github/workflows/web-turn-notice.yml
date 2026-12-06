@@ -8,6 +8,7 @@ on:
       - 'src/main/resources/static/turn-notice.js'
       - 'tests/turn-notice.test.cjs'
       - 'tests/spectator-mode.test.cjs'
+      - 'tests/mobile-play-log.test.cjs'
       - '.github/workflows/web-turn-notice.yml'
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - 'src/main/resources/static/turn-notice.js'
       - 'tests/turn-notice.test.cjs'
       - 'tests/spectator-mode.test.cjs'
+      - 'tests/mobile-play-log.test.cjs'
       - '.github/workflows/web-turn-notice.yml'
   workflow_dispatch:
 
@@ -33,7 +35,7 @@ jobs:
         with:
           node-version: '22'
       - name: Test turn notification
-        run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs
+        run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs tests/mobile-play-log.test.cjs
       - name: Validate inline Web JavaScript syntax
         run: |
           node - <<'NODE'
