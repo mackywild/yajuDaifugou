@@ -2,7 +2,7 @@ name: Server Test
 
 on:
   push:
-    branches: [ main, develop, 'feature/**' ]
+    branches: [ main, develop, deskDevlop, 'feature/**' ]
     paths-ignore:
       - 'android/**'
       - 'ios/**'
