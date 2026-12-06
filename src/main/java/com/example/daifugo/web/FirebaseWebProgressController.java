@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Firebase UIDに紐付くWebブラウザ版の進行データAPI。 */
@@ -77,10 +78,15 @@ public class FirebaseWebProgressController {
         return Map.of("progress", progressService.receiveAll(requireUid(session)));
     }
 
-    /** クライアントの自己申告ではなく、現在のゲームサーバーが確定した順位を保存する。 */
+    /**
+     * 部屋IDとは別の試合IDをキーとして、再戦後も各試合の戦績を冪等に保存する。
+     * 古いWebクライアント向けにはmatchId未指定時に現試合を使用する。
+     */
     @PostMapping("/matches/{roomId}/record")
     public Map<String, Object> record(
-            @PathVariable String roomId, HttpSession session) {
+            @PathVariable String roomId,
+            @RequestParam(required = false) String matchId,
+            HttpSession session) {
         String uid = requireUid(session);
         Object activeRoomId = session.getAttribute(GameApiController.SESSION_ROOM_ID);
         Object activePlayerId = session.getAttribute(GameApiController.SESSION_PLAYER_ID);
@@ -88,29 +94,17 @@ public class FirebaseWebProgressController {
             throw new IllegalArgumentException("この対戦のプレイヤーではありません");
         }
         GameRoom room = roomService.getRoom(roomId);
-        int rank;
-        boolean yajuTarget;
-        boolean yajuSuccess;
-        boolean challenge;
+        GameRoom.CompletedMatchResult result;
         synchronized (room) {
-            if (!room.isFinished()) {
-                throw new IllegalStateException("まだ対戦が終了していません");
+            if (!room.containsPlayer(playerId)) {
+                throw new IllegalArgumentException("この部屋に参加していません");
             }
-            Player player = room.getGameState().getPlayers().stream()
-                    .filter(candidate -> playerId.equals(candidate.getId()) && !candidate.isCpu())
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("参加プレイヤーが見つかりません"));
-            if (player.getRank() == null) {
-                throw new IllegalStateException("順位が確定していません");
-            }
-            rank = player.getRank();
-            yajuTarget = player.isYajuTarget();
-            yajuSuccess = player.getYajuStatus() == YajuStatus.COMPLETED;
-            challenge = room.getGameMode() == GameMode.YAJU_CHALLENGE
-                    || room.getGameMode() == GameMode.MULTI_YAJU_CHALLENGE;
+            String resolvedMatchId = matchId == null ? room.getMatchId() : matchId;
+            result = room.getCompletedMatchResult(resolvedMatchId, playerId);
         }
         return Map.of("progress", progressService.recordMatch(
-                uid, roomId, rank, yajuTarget, yajuSuccess, challenge));
+                uid, result.matchId(), result.rank(), result.yajuTarget(),
+                result.yajuSuccess(), result.challenge()));
     }
 
     private static String requireUid(HttpSession session) {
