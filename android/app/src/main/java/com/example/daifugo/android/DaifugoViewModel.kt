@@ -522,6 +522,19 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun updateRoomRules(settings: RuleSettingsDto) = launchAction {
+        val room = _uiState.value.gameState ?: error("部屋情報がありません")
+        require(room.host && !room.started
+            && (room.gameMode == "MULTIPLAYER" || room.gameMode == "MULTI_YAJU_CHALLENGE")) {
+            "ルール変更は待機中の部屋のホストだけが行えます"
+        }
+        require(!settings.yajuRule || settings.eightCut) {
+            "野獣ルール使用時は8切りが必須です"
+        }
+        applyGameState(api.changeRoomRules(requireRoomId(), settings))
+        update { copy(infoMessage = "対戦ルールを変更しました") }
+    }
+
     fun prepareRematch() = launchAction {
         val current = _uiState.value.gameState ?: error("ゲーム状態がありません")
         require(current.finished && current.host
