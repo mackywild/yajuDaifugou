@@ -428,8 +428,17 @@ private struct ResultView: View {
                             Divider()
                         }
                     }
-                    Button("メインメニューへ戻る", action: viewModel.leaveRoom)
-                        .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                    if game.gameMode == "MULTIPLAYER" || game.gameMode == "MULTI_YAJU_CHALLENGE" {
+                        if game.host {
+                            Button("同じ部屋で続ける", action: viewModel.prepareRematch)
+                                .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                        } else {
+                            Text("部屋は維持されています。ホストの次の試合準備をお待ちください。")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button("部屋から退出する", action: viewModel.leaveRoom)
+                        .frame(maxWidth: .infinity).buttonStyle(.bordered)
                 }.padding(20)
             }
         }
