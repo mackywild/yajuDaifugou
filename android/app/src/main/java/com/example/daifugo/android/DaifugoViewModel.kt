@@ -522,6 +522,15 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun prepareRematch() = launchAction {
+        val current = _uiState.value.gameState ?: error("ゲーム状態がありません")
+        require(current.finished && current.host
+                && (current.gameMode == "MULTIPLAYER" || current.gameMode == "MULTI_YAJU_CHALLENGE")) {
+            "再戦の準備は対戦終了後にホストのみ操作できます"
+        }
+        applyGameState(api.rematch(requireRoomId()))
+    }
+
     fun startGame() = launchAction {
         val roomId = requireRoomId()
         applyGameState(api.start(roomId))
@@ -818,7 +827,26 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun applyGameState(newState: GameStateDto) {
+        // 新しい試合では共有イベント採番が1から始まるため旧IDを引き継がない。
+        val previousMatchId = _uiState.value.gameState?.matchId
+        if (previousMatchId != newState.matchId) {
+            lastHandledEventId = 0L
+            update { copy(yajuCutIn = null, ruleCutIns = emptyList()) }
+        }
         processGameEvents(newState)
+
+        // 再戦で前の結果画面を見逃した場合も試合ID別に戦績を回復する。
+        newState.completedMatches.forEach { match ->
+            progressRepository.recordMatch(
+                matchId = match.matchId,
+                rank = match.rank,
+                playerCount = match.playerCount,
+                yajuStatus = if (match.yajuSuccess) "COMPLETED" else if (match.yajuTarget) "ACTIVE" else "NONE",
+                challenge = match.challenge,
+            )?.let { result ->
+                update { copy(progress = result.progress, lastEarnedExp = result.earnedExp) }
+            }
+        }
 
         val previous = _uiState.value.gameState
 
@@ -827,7 +855,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
             val rank = self?.rank
             if (self != null && rank != null) {
                 progressRepository.recordMatch(
-                    matchId = newState.roomId,
+                    matchId = newState.matchId ?: newState.roomId,
                     rank = rank,
                     playerCount = newState.players.size,
                     yajuStatus = self.yajuStatus,
