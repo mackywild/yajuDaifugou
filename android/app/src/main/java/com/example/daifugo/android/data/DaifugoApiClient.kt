@@ -160,6 +160,15 @@ class DaifugoApiClient {
         )
     )
 
+    /** ホストが同じルームで次の試合の待機状態へ戻す。 */
+    suspend fun rematch(roomId: String): GameStateDto = ServerJson.gameState(
+        execute(
+            request("/api/rooms/${encodePath(roomId)}/rematch")
+                .post(EMPTY_JSON)
+                .build(),
+        )
+    )
+
     suspend fun play(roomId: String, cards: List<CardDto>): GameStateDto {
         val cardArray = JSONArray()
         cards.forEach { cardArray.put(it.toRequestJson()) }
