@@ -1943,14 +1943,13 @@ function render(state){
   syncCompletedMatches(state);
   processEvents(state.events||[]);
   syncGameAudio(state);
+  if(state.started)byId('roomRuleEditor').open=false;
   if(state.finished){
-    byId('roomRuleEditor').open=false;
     renderResult(state);
     celebrateOwnFinish(state);
     return;
   }
   if(!state.started){renderRoom(state);return;}
-  byId('roomRuleEditor').open=false;
   renderGame(state);
   TurnNotice.update(state);
   celebrateOwnFinish(state);
