@@ -145,6 +145,18 @@ public class GameRoomService {
         }
     }
 
+    /** 対戦終了後、既存ルームを維持したまま待機状態へ戻す。 */
+    public GameRoom prepareRematch(String roomId, String playerId) {
+        GameRoom room = getRoom(roomId);
+        synchronized (room) {
+            if (!room.containsPlayer(playerId) || !room.isHost(playerId)) {
+                throw new IllegalStateException("再戦の準備は部屋のオーナーのみ行えます");
+            }
+            room.prepareRematch();
+            return room;
+        }
+    }
+
     /**
      * 指定された部屋を削除する。
      *
