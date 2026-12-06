@@ -245,6 +245,38 @@ public class GameApiController {
     }
 
     /**
+     * マルチ部屋のオーナーのみ待機中のルールを変更する。
+     * セッションで本人確認し、変更した設定を全員に配信する。
+     */
+    @PostMapping("/{roomId}/rules")
+    public GameStateResponse changeRules(
+            @PathVariable String roomId,
+            @RequestBody RuleSettingsRequest request,
+            HttpSession session) {
+
+        String playerId = requireBoundPlayer(session, roomId);
+        if (request == null) {
+            throw new IllegalArgumentException("ルール設定を入力してください");
+        }
+        GameRuleSettings settings = new GameRuleSettings(
+                request.jokerCount(),
+                request.revolution(),
+                request.eightCut(),
+                request.markLock(),
+                request.sevenTransfer(),
+                request.yajuRule(),
+                request.jackBack(),
+                request.forbiddenFinish());
+        GameRoom room = roomService.changeRuleSettings(roomId, playerId, settings);
+        GameStateResponse response;
+        synchronized (room) {
+            response = responseMapper.map(room, playerId);
+        }
+        webSocketHandler.broadcastStateChanged(roomId);
+        return response;
+    }
+
+    /**
      * ホストがゲームを開始する。
      */
     @PostMapping("/{roomId}/start")
@@ -528,6 +560,18 @@ public class GameApiController {
     private void clearRoomBinding(HttpSession session) {
         session.removeAttribute(SESSION_ROOM_ID);
         session.removeAttribute(SESSION_PLAYER_ID);
+    }
+
+    /** シングル設定と同じ8項目を使用する。 */
+    public record RuleSettingsRequest(
+            int jokerCount,
+            boolean revolution,
+            boolean eightCut,
+            boolean markLock,
+            boolean sevenTransfer,
+            boolean yajuRule,
+            boolean jackBack,
+            boolean forbiddenFinish) {
     }
 
     public record PlayerNameRequest(String playerName) {
