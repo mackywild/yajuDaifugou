@@ -2638,6 +2638,11 @@ private fun RoomScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
     val pcInviteUrl = state.serverUrl.trimEnd('/') + "/?room=" + game.roomId
     val allYaju = game.gameMode == "MULTI_YAJU_CHALLENGE"
     val roomCapacity = if (allYaju) 4 else GameLimits.MAX_PLAYER_COUNT
+    var editingRules by remember(game.roomId) { mutableStateOf(false) }
+    var ruleDraft by remember(game.roomId) { mutableStateOf(game.ruleSettings) }
+    LaunchedEffect(game.ruleSettings, editingRules) {
+        if (!editingRules) ruleDraft = game.ruleSettings
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2726,6 +2731,77 @@ private fun RoomScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                 repeat((roomCapacity - game.players.size).coerceAtLeast(0)) { index ->
                     if (game.players.isNotEmpty() || index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                     Text("○ 空席", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            CasinoPanel(title = "対戦ルール") {
+                Text(
+                    "ジョーカー ${game.ruleSettings.jokerCount}枚 / " +
+                        listOf(
+                            "革命" to game.ruleSettings.revolution,
+                            "8切り" to game.ruleSettings.eightCut,
+                            "マーク縛り" to game.ruleSettings.markLock,
+                            "7渡し" to game.ruleSettings.sevenTransfer,
+                            "野獣ルール" to game.ruleSettings.yajuRule,
+                            "Jバック" to game.ruleSettings.jackBack,
+                            "禁止上がり" to game.ruleSettings.forbiddenFinish,
+                        ).joinToString(" / ") { (label, enabled) ->
+                            "$label ${if (enabled) "ON" else "OFF"}"
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (game.host) {
+                    OutlinedButton(
+                        onClick = { editingRules = !editingRules },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (editingRules) "編集を閉じる" else "⚙ ルールを変更する") }
+                    if (editingRules) {
+                        PremiumChoiceRow(
+                            title = "JOKER",
+                            values = listOf(0, 1, 2),
+                            selected = ruleDraft.jokerCount,
+                            onSelect = { ruleDraft = ruleDraft.copy(jokerCount = it) },
+                            label = { "$it 枚" },
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            PremiumRuleToggle("革命", ruleDraft.revolution,
+                                { ruleDraft = ruleDraft.copy(revolution = it) })
+                            PremiumRuleToggle("8切り", ruleDraft.eightCut,
+                                { ruleDraft = ruleDraft.copy(eightCut = it) },
+                                enabled = !ruleDraft.yajuRule && !allYaju)
+                            PremiumRuleToggle("マーク縛り", ruleDraft.markLock,
+                                { ruleDraft = ruleDraft.copy(markLock = it) })
+                            PremiumRuleToggle("7渡し", ruleDraft.sevenTransfer,
+                                { ruleDraft = ruleDraft.copy(sevenTransfer = it) })
+                            PremiumRuleToggle("野獣ルール", ruleDraft.yajuRule,
+                                { enabled ->
+                                    ruleDraft = ruleDraft.copy(
+                                        yajuRule = enabled,
+                                        eightCut = if (enabled) true else ruleDraft.eightCut,
+                                    )
+                                }, enabled = !allYaju)
+                            PremiumRuleToggle("Jバック", ruleDraft.jackBack,
+                                { ruleDraft = ruleDraft.copy(jackBack = it) })
+                            PremiumRuleToggle("禁止上がり", ruleDraft.forbiddenFinish,
+                                { ruleDraft = ruleDraft.copy(forbiddenFinish = it) })
+                        }
+                        if (allYaju) {
+                            Text("全員野獣では野獣ルールと8切りが必須です",
+                                color = CasinoGold, fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.updateRoomRules(ruleDraft)
+                                editingRules = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("ルールを保存する") }
+                    }
+                } else {
+                    Text("ルール変更はオーナーのみ可能です",
+                        style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
