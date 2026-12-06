@@ -464,6 +464,18 @@
       body.game-active .cutin-main{font-size:clamp(1.7rem,11vw,3rem)}
       body.game-active .cutin-route{font-size:1rem;padding:7px 20px}
     }
+    /* Full-screen, persistent turn prompt; no timeout or backdrop dismissal. */
+    .your-turn-notice{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;
+      width:100%;min-height:100dvh;border:0;padding:22px;
+      background:rgba(0,0,0,.85);color:var(--text);text-align:center;cursor:pointer}
+    .your-turn-notice:focus-visible{outline:3px solid var(--gold2);outline-offset:-6px}
+    .your-turn-notice-card{display:grid;gap:18px;justify-items:center;width:min(500px,100%);
+      padding:clamp(32px,8vw,60px) 24px;border:2px solid var(--gold);
+      border-radius:24px;background:linear-gradient(145deg,#183325,#050907);
+      box-shadow:0 18px 80px #000,0 0 36px rgba(216,184,90,.3)}
+    .your-turn-notice-icon{font-size:3rem;color:var(--gold2)}
+    .your-turn-notice-title{font-size:clamp(2.1rem,7vw,3.7rem);font-weight:1000;color:var(--gold2)}
+    .your-turn-notice-hint{font-size:.95rem;color:#d9e0d9}
   </style>
 </head>
 <body>
@@ -762,6 +774,15 @@
 
 <div id="toast" class="toast hidden"></div>
 
+<button type="button" id="yourTurnNotice" class="your-turn-notice hidden"
+  aria-label="君の番です。画面を押すと閉じます" onclick="TurnNotice.dismiss()">
+  <span class="your-turn-notice-card">
+    <span class="your-turn-notice-icon" aria-hidden="true">♠ ♦ ♣ ♥</span>
+    <span class="your-turn-notice-title">君の番です</span>
+    <span class="your-turn-notice-hint">画面を押してゲームへ戻る</span>
+  </span>
+</button>
+
 <div id="cpuActionOverlay" class="cpu-overlay hidden" aria-live="polite">
   <div id="cpuThinking" class="cpu-thinking hidden"></div>
   <div id="cpuActionStage"></div>
@@ -779,6 +800,7 @@
 
 <audio id="yajuBgm" src="/assets/audio/yaju_bgm.mp3" preload="auto" loop></audio>
 
+<script src="/turn-notice.js"></script>
 <script>
 'use strict';
 
@@ -937,6 +959,7 @@ function recordMatchProgress(state){
 
 function byId(id){ return document.getElementById(id); }
 function showOnly(id){
+  if(id!=='gameScreen')TurnNotice.reset();
   screens.forEach(function(screenId){ byId(screenId).classList.toggle('hidden',screenId !== id); });
   document.body.classList.toggle('game-active',id==='gameScreen');
 }
@@ -968,6 +991,7 @@ async function api(url,options){
 // メンテナンス画面を表示中もログイン情報・Firestoreデータを消去しない。
 function showMaintenance(){
   maintenanceVisible=true;
+  TurnNotice.reset();
   closeRealtime();
   byId('bootScreen').classList.add('hidden');
   byId('titleScreen').classList.add('hidden');
@@ -1709,6 +1733,7 @@ function render(state){
   if(state.finished){renderResult(state);return;}
   if(!state.started){renderRoom(state);return;}
   renderGame(state);
+  TurnNotice.update(state);
   maybeStartCpuSequence();
 }
 
