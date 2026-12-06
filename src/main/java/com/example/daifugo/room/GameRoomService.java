@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.security.SecureRandom;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +34,9 @@ import com.example.daifugo.game.service.YajuRuleService;
  */
 @Service
 public class GameRoomService {
+
+    /** 順番決定は予測困難な乱数で行う。 */
+    private final SecureRandom turnOrderRandom = new SecureRandom();
 
     /** 部屋IDをキーとして対戦部屋を保持する */
     private final Map<String, GameRoom> roomMap = new ConcurrentHashMap<>();
@@ -98,6 +102,21 @@ public class GameRoomService {
 
         synchronized (room) {
             room.addPlayer(player);
+            return room;
+        }
+    }
+
+    /**
+     * 待機中の部屋のプレイヤー順をシャッフルする。
+     * 実行者はセッションで認証済みのホストに限る。
+     */
+    public GameRoom shufflePlayerOrder(String roomId, String playerId) {
+        GameRoom room = getRoom(roomId);
+        synchronized (room) {
+            if (!room.containsPlayer(playerId) || !room.isHost(playerId)) {
+                throw new IllegalStateException("シャッフルできるのは部屋のオーナーだけです");
+            }
+            room.shufflePlayerOrder(turnOrderRandom);
             return room;
         }
     }
