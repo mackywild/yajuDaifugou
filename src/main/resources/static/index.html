@@ -833,7 +833,11 @@
           <button id="retryResultButton" class="btn dark hidden" onclick="retryCloudResult()">クラウド保存を再試行</button>
         </div>
         <div id="resultList" class="result-list"></div>
-        <button class="btn gold wide" style="margin-top:16px" onclick="leaveRoom()">RETURN TO LOUNGE ▶</button>
+        <div id="rematchResultActions" class="hidden" style="margin-top:16px">
+          <p id="rematchResultNotice" class="subtitle">対戦終了後も部屋と参加者は維持されます。</p>
+          <button id="prepareRematchButton" class="btn gold wide hidden" onclick="prepareRematch()">同じ部屋で続ける ▶</button>
+        </div>
+        <button class="btn dark wide" style="margin-top:12px" onclick="leaveRoom()">部屋を退出する</button>
       </div>
     </section>
   </main>
@@ -890,6 +894,9 @@ let maintenanceVisible=false;
 let maintenancePollRunning=false;
 let cloudResultInFlight=null;
 let cloudResultSavedRoomId=null;
+const cloudSavedMatchIds = new Set();
+let completedSyncInFlight = false;
+let renderedMatchId = null;
 let csrfToken = '';
 let roomId = localStorage.getItem('yaju.pc.roomId') || '';
 let playerName = localStorage.getItem('yaju.pc.playerName') || progress.displayName || '';
@@ -1006,31 +1013,38 @@ function earnedExp(rank,yajuTarget,yajuSuccess){
   return 20+placement+(yajuTarget?10:0)+(yajuSuccess?81:0);
 }
 
-function recordMatchProgress(state){
-  if(firebaseWebEnabled)return null;
-  if(!state || !state.finished || progress.seenMatches.includes(state.roomId))return null;
-  const self=state.players.find(function(p){return p.self;});
-  if(!self || !self.rank)return null;
-  const yajuTarget=self.yajuStatus && self.yajuStatus!=='NONE';
-  const yajuSuccess=self.yajuStatus==='COMPLETED';
-  const challenge=state.gameMode==='YAJU_CHALLENGE' || state.gameMode==='MULTI_YAJU_CHALLENGE';
-  const earned=earnedExp(self.rank,!!yajuTarget,yajuSuccess);
-
+function recordMatchProgressSummary(match){
+  if(firebaseWebEnabled || !match || !match.matchId
+      || progress.seenMatches.includes(match.matchId))return null;
+  if(!match.rank)return null;
+  const earned=earnedExp(match.rank,match.yajuTarget,match.yajuSuccess);
   progress.totalExp+=earned;
   progress.stats.totalMatches++;
-  progress.stats.wins+=self.rank===1?1:0;
-  progress.stats.totalRank+=self.rank;
-  progress.stats.yajuTargets+=yajuTarget?1:0;
-  progress.stats.yajuSuccesses+=yajuSuccess?1:0;
-  progress.stats.challengeMatches+=challenge?1:0;
-  progress.stats.challengeWins+=challenge&&self.rank===1?1:0;
+  progress.stats.wins+=match.rank===1?1:0;
+  progress.stats.totalRank+=match.rank;
+  progress.stats.yajuTargets+=match.yajuTarget?1:0;
+  progress.stats.yajuSuccesses+=match.yajuSuccess?1:0;
+  progress.stats.challengeMatches+=match.challenge?1:0;
+  progress.stats.challengeWins+=match.challenge&&match.rank===1?1:0;
   progress.daily.matchesPlayed++;
-  progress.daily.wins+=self.rank===1?1:0;
-  progress.daily.challengePlayed+=challenge?1:0;
-  progress.seenMatches.push(state.roomId);
+  progress.daily.wins+=match.rank===1?1:0;
+  progress.daily.challengePlayed+=match.challenge?1:0;
+  progress.seenMatches.push(match.matchId);
   progress.seenMatches=progress.seenMatches.slice(-200);
   saveProgress();
   return earned;
+}
+
+function recordMatchProgress(state){
+  if(!state || !state.finished)return null;
+  const self=state.players.find(function(p){return p.self;});
+  if(!self || !self.rank)return null;
+  return recordMatchProgressSummary({
+    matchId:state.matchId||state.roomId,rank:self.rank,
+    yajuTarget:self.yajuStatus&&self.yajuStatus!=='NONE',
+    yajuSuccess:self.yajuStatus==='COMPLETED',
+    challenge:state.gameMode==='YAJU_CHALLENGE'||state.gameMode==='MULTI_YAJU_CHALLENGE'
+  });
 }
 
 function byId(id){ return document.getElementById(id); }
@@ -1240,22 +1254,59 @@ async function cloudUpdate(path,method,payload){
 
 async function recordCloudResult(state){
   const self=state.players.find(function(player){return player.self;});
-  if(!self || !self.rank || cloudResultSavedRoomId===state.roomId)return;
-  // WebSocketやポーリングによる結果画面の再描画で、同じ保存要求を連打しない。
-  if(cloudResultInFlight===state.roomId)return;
-  cloudResultInFlight=state.roomId;
+  const matchId=state.matchId||state.roomId;
+  if(!self || !self.rank || cloudSavedMatchIds.has(matchId))return;
+  // 遅延レスポンスが次試合の結果UIを書き換えないよう試合IDで照合する。
+  if(cloudResultInFlight)return;
+  cloudResultInFlight=matchId;
   try{
-    await cloudUpdate('/matches/'+encodeURIComponent(state.roomId)+'/record','POST');
-    cloudResultSavedRoomId=state.roomId;
-    const target=self.yajuStatus&&self.yajuStatus!=='NONE';
-    const success=self.yajuStatus==='COMPLETED';
-    byId('resultExp').textContent='+'+earnedExp(self.rank,!!target,success)+' EXP（クラウド保存済）';
-    byId('retryResultButton').classList.add('hidden');
+    await cloudUpdate('/matches/'+encodeURIComponent(state.roomId)+'/record?matchId='+encodeURIComponent(matchId),'POST');
+    cloudSavedMatchIds.add(matchId);
+    cloudResultSavedRoomId=matchId;
+    if(currentState && (currentState.matchId||currentState.roomId)===matchId && currentState.finished){
+      const target=self.yajuStatus&&self.yajuStatus!=='NONE';
+      const success=self.yajuStatus==='COMPLETED';
+      byId('resultExp').textContent='+'+earnedExp(self.rank,!!target,success)+' EXP（クラウド保存済）';
+      byId('retryResultButton').classList.add('hidden');
+    }
   }catch(error){
-    byId('resultExp').textContent='戦績を保存できませんでした：'+error.message;
-    byId('retryResultButton').classList.remove('hidden');
+    if(currentState && (currentState.matchId||currentState.roomId)===matchId && currentState.finished){
+      byId('resultExp').textContent='戦績を保存できませんでした：'+error.message;
+      byId('retryResultButton').classList.remove('hidden');
+    }
   }finally{
     cloudResultInFlight=null;
+  }
+}
+
+async function syncCompletedMatches(state){
+  const completed=state && Array.isArray(state.completedMatches)?state.completedMatches:[];
+  if(!completed.length)return;
+  if(!firebaseWebEnabled){
+    completed.forEach(recordMatchProgressSummary);
+    return;
+  }
+  if(completedSyncInFlight || cloudResultInFlight)return;
+  const pending=completed.filter(function(m){return !cloudSavedMatchIds.has(m.matchId);});
+  if(!pending.length)return;
+  completedSyncInFlight=true;
+  try{
+    for(const match of pending){
+      if(cloudSavedMatchIds.has(match.matchId))continue;
+      cloudResultInFlight=match.matchId;
+      try{
+        await cloudUpdate('/matches/'+encodeURIComponent(state.roomId)+'/record?matchId='+
+          encodeURIComponent(match.matchId),'POST');
+        cloudSavedMatchIds.add(match.matchId);
+      }catch(error){
+        // サーバー記録の履歴は消さない。次の同期で再試行する。
+        break;
+      }finally{
+        cloudResultInFlight=null;
+      }
+    }
+  }finally{
+    completedSyncInFlight=false;
   }
 }
 
@@ -1795,6 +1846,23 @@ async function passTurn(){
   }catch(e){toast(e.message,true);}
 }
 
+async function prepareRematch(){
+  if(!roomId || !currentState || !currentState.finished || !currentState.host)return;
+  const button=byId('prepareRematchButton');
+  button.disabled=true;
+  try{
+    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/rematch',{method:'POST'});
+    currentState=state;
+    selected.clear();
+    render(state);
+    connectSocket();
+  }catch(error){
+    toast(error.message,true);
+  }finally{
+    button.disabled=false;
+  }
+}
+
 async function leaveRoom(){
   if(!roomId){showMenu();return;}
   cancelCpuSequence();
@@ -1823,6 +1891,23 @@ async function copyInvite(){
 }
 
 function render(state){
+  // 新しい試合ではイベント採番と演出をリセットし、前試合の演出を持ち越さない。
+  const matchToken=state.matchId||null;
+  if(matchToken!==renderedMatchId){
+    renderedMatchId=matchToken;
+    const previous=sessionStorage.getItem('yaju.pc.lastEventMatchId');
+    if(previous!==matchToken){
+      lastEventId=0;
+      sessionStorage.setItem('yaju.pc.lastEventId','0');
+      if(matchToken)sessionStorage.setItem('yaju.pc.lastEventMatchId',matchToken);
+      else sessionStorage.removeItem('yaju.pc.lastEventMatchId');
+    }
+    playLog.length=0;
+    cutinQueue.length=0;
+    pushStateLog.lastKey=null;
+    resetSpectatorView();
+  }
+  syncCompletedMatches(state);
   processEvents(state.events||[]);
   syncGameAudio(state);
   if(state.finished){
@@ -2037,8 +2122,15 @@ function renderResult(state){
   const ranking=state.players.slice().sort(function(a,b){return (a.rank||999)-(b.rank||999);});
   const self=ranking.find(function(p){return p.self;});
   byId('yourRank').textContent=self&&self.rank?'YOUR RANK  #'+self.rank:'MATCH COMPLETE';
+  const multiplayer=state.gameMode==='MULTIPLAYER'||state.gameMode==='MULTI_YAJU_CHALLENGE';
+  byId('rematchResultActions').classList.toggle('hidden',!multiplayer);
+  byId('prepareRematchButton').classList.toggle('hidden',!multiplayer||!state.host);
+  byId('rematchResultNotice').textContent=state.host
+    ? '部屋・参加者は維持されます。次の試合を準備できます。'
+    : '部屋は解散されません。ホストが次の試合を準備するまでお待ちください。';
+  const matchKey=state.matchId||state.roomId;
   byId('resultExp').textContent=earned==null?(firebaseWebEnabled?
-    (cloudResultSavedRoomId===state.roomId?'クラウドへ保存済み':'クラウドへ戦績を保存中…'):''):('+'+earned+' EXP 獲得');
+    (cloudSavedMatchIds.has(matchKey)?'クラウドへ保存済み':'クラウドへ戦績を保存中…'):''):('+'+earned+' EXP 獲得');
   if(firebaseWebEnabled && cloudResultSavedRoomId!==state.roomId)recordCloudResult(state);
   const list=byId('resultList');list.innerHTML='';
   ranking.forEach(function(p){
