@@ -477,6 +477,28 @@
     .room-order-number{display:inline-grid;place-items:center;min-width:32px;height:32px;
       border-radius:50%;background:var(--green);border:1px solid var(--gold);color:var(--gold2)}
     .your-turn-notice-title{font-size:clamp(2.1rem,7vw,3.7rem);font-weight:1000;color:var(--gold2)}
+    .spectator-panel{margin-top:14px;padding:16px;border:1px solid rgba(216,184,90,.5);
+      border-radius:15px;background:linear-gradient(135deg,#10271d,#050b08)}
+    .spectator-heading{color:var(--gold2);font-size:1.2rem;font-weight:1000;margin-bottom:8px}
+    .spectator-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 15px}
+    .spectator-tabs .btn{min-height:36px;padding:6px 12px;font-size:.83rem}
+    .spectator-tabs .spectator-selected{background:var(--gold);color:#10160f;border-color:var(--gold)}
+    .spectator-cards{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;min-height:72px}
+    .spectator-cards .card{flex:0 0 65px;width:65px;pointer-events:none}
+    .finish-celebration{position:fixed;inset:0;z-index:6000;pointer-events:none;display:grid;
+      place-items:center;padding:24px;text-align:center;background:rgba(0,0,0,.88);
+      animation:finishFade 2.8s ease-in-out both}
+    .finish-celebration-box{padding:38px 28px;width:min(530px,100%);
+      border:2px solid var(--gold);border-radius:25px;
+      background:radial-gradient(circle at center,rgba(36,105,72,.65),#020805 75%);
+      box-shadow:0 0 85px rgba(216,184,90,.42);
+      animation:finishPop .55s cubic-bezier(.2,.85,.3,1.2) both}
+    .finish-celebration-title{font-size:clamp(2.1rem,9vw,4rem);font-weight:1000;color:var(--gold2)}
+    .finish-celebration-sub{margin-top:10px;letter-spacing:.12em;color:white;font-weight:900}
+    @keyframes finishFade{0%{opacity:0}12%,73%{opacity:1}100%{opacity:0}}
+    @keyframes finishPop{from{transform:scale(.65) rotate(-5deg);opacity:0}
+      to{transform:scale(1) rotate(0);opacity:1}}
+    @media(max-width:600px){.spectator-cards .card{flex-basis:48px;width:48px}}
   </style>
 </head>
 <body>
@@ -740,6 +762,12 @@
               <div id="handCount" class="status-pill">0 CARDS</div>
             </div>
             <div id="hand" class="hand"></div>
+            <div id="spectatorPanel" class="spectator-panel hidden">
+              <div class="spectator-heading">♛ 観戦モード</div>
+              <div class="mini">プレイヤーを選択すると手札を確認できます</div>
+              <div id="spectatorTabs" class="spectator-tabs"></div>
+              <div id="spectatorCards" class="spectator-cards"></div>
+            </div>
             <div class="actions">
               <button id="passButton" class="btn dark" onclick="passTurn()">PASS</button>
               <button id="playButton" class="btn gold" onclick="playCards()">PLAY ▶</button>
@@ -775,6 +803,13 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+<div id="finishCelebration" class="finish-celebration hidden" role="status" aria-live="polite">
+  <div class="finish-celebration-box">
+    <div class="finish-celebration-title">♛ 上がり！</div>
+    <div id="finishCelebrationRank" class="finish-celebration-sub"></div>
+    <div class="finish-celebration-sub">SPECTATOR MODE</div>
+  </div>
+</div>
 
 <button type="button" id="yourTurnNotice" class="your-turn-notice hidden"
   aria-label="君の番です。画面を押すと閉じます" onclick="TurnNotice.dismiss()">
@@ -831,6 +866,9 @@ let lastEventId = Number(sessionStorage.getItem('yaju.pc.lastEventId') || 0);
 let cutinBusy = false;
 let cpuSequenceRunning = false;
 let cpuSequenceToken = 0;
+let spectatorTargetId = null;
+let celebratedRoomId = null;
+let finishCelebrationTimer = null;
 let collectionCategory='AVATAR';
 const cutinQueue = [];
 const playLog = [];
@@ -991,6 +1029,7 @@ async function api(url,options){
 
 // メンテナンス画面を表示中もログイン情報・Firestoreデータを消去しない。
 function showMaintenance(){
+  resetSpectatorView();
   maintenanceVisible=true;
   TurnNotice.reset();
   closeRealtime();
@@ -1261,6 +1300,7 @@ async function restoreOrMenu(){
 }
 
 function showMenu(){
+  resetSpectatorView();
   cancelCpuSequence();
   closeRealtime();
   stopYajuBgm();
@@ -1729,6 +1769,7 @@ async function leaveRoom(){
   closeRealtime();
   stopYajuBgm();
   roomId='';currentState=null;selected.clear();
+  resetSpectatorView();
   localStorage.removeItem('yaju.pc.roomId');
   showMenu();
 }
@@ -1747,10 +1788,15 @@ async function copyInvite(){
 function render(state){
   processEvents(state.events||[]);
   syncGameAudio(state);
-  if(state.finished){renderResult(state);return;}
+  if(state.finished){
+    renderResult(state);
+    celebrateOwnFinish(state);
+    return;
+  }
   if(!state.started){renderRoom(state);return;}
   renderGame(state);
   TurnNotice.update(state);
+  celebrateOwnFinish(state);
   maybeStartCpuSequence();
 }
 
@@ -1781,10 +1827,11 @@ function renderRoom(state){
 function renderGame(state){
   showOnly('gameScreen');
   const self=state.players.find(function(p){return p.self;});
+  const spectator=!!self && !!self.rank && !state.finished;
   const opponents=state.players.filter(function(p){return !p.self;});
-  const myTurn=!!self && state.currentPlayerId===self.playerId;
+  const myTurn=!spectator && !!self && state.currentPlayerId===self.playerId;
   byId('selfName').textContent=self?self.playerName:'';
-  byId('handCount').textContent=(self?self.handCount:0)+' CARDS';
+  byId('handCount').textContent=spectator?'SPECTATING':((self?self.handCount:0)+' CARDS');
 
   const opp=byId('opponents');opp.innerHTML='';
   opponents.forEach(function(p){
@@ -1809,8 +1856,15 @@ function renderGame(state){
   const hand=byId('hand');hand.innerHTML='';
   const handWrap=hand.closest('.hand-wrap');
   if(handWrap && self)handWrap.dataset.playerId=self.playerId;
-  if(self){
+  if(self && !spectator){
     self.hand.forEach(function(card,index){hand.appendChild(cardElement(card,true,index));});
+  }
+  byId('passButton').classList.toggle('hidden',spectator);
+  byId('playButton').classList.toggle('hidden',spectator);
+  byId('spectatorPanel').classList.toggle('hidden',!spectator);
+  if(spectator){
+    byId('legalHint').textContent='順位確定！ 他のプレイヤーの対戦を観戦中';
+    renderSpectatorView(state);
   }
 
   const seven=state.sevenTransfer||{};
@@ -1820,7 +1874,8 @@ function renderGame(state){
   byId('playButton').disabled=cpuSequenceRunning || !myTurn || !legalSelection;
   byId('playButton').textContent=transfer?'TRANSFER '+selected.size+'/'+seven.cardCount+' ▶':'PLAY '+selected.size+' ▶';
   const legalHint=byId('legalHint');
-  if(!myTurn)legalHint.textContent='相手の手番です';
+  if(spectator)legalHint.textContent='観戦中：他のプレイヤーの手札を確認できます';
+  else if(!myTurn)legalHint.textContent='相手の手番です';
   else if(transfer)legalHint.textContent='光っているカードから '+seven.cardCount+'枚選択';
   else if(Array.isArray(state.legalMoves) && !state.legalMoves.length)legalHint.textContent='出せる札なし / PASS';
   else legalHint.textContent='光っているカードが出せます';
@@ -1829,7 +1884,7 @@ function renderGame(state){
   const current=state.players.find(function(p){return p.playerId===state.currentPlayerId;});
   banner.textContent=cpuSequenceRunning && current && current.cpu
     ? current.playerName+' PLAYING'
-    : (myTurn?'YOUR TURN':(current?current.playerName+' TURN':'WAITING...'));
+    : (spectator?'♛ SPECTATING':(myTurn?'YOUR TURN':(current?current.playerName+' TURN':'WAITING...')));
   banner.classList.toggle('mine',myTurn);
 
   const notice=byId('transferNotice');
@@ -1844,6 +1899,55 @@ function renderGame(state){
   pushStateLog(state);
   renderLog();
   byId('leaveAfterGameButton').classList.add('hidden');
+}
+
+function renderSpectatorView(state){
+  // サーバーから公開された手札だけを描画する。表示資格はサーバー側で判定済み。
+  const targets=state.players.filter(function(p){return !p.self && !p.rank;});
+  const tabs=byId('spectatorTabs');
+  const cards=byId('spectatorCards');
+  if(!targets.some(function(p){return p.playerId===spectatorTargetId})){
+    spectatorTargetId=targets.length?targets[0].playerId:null;
+  }
+  tabs.innerHTML='';
+  cards.innerHTML='';
+  targets.forEach(function(p){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='btn dark'+(p.playerId===spectatorTargetId?' spectator-selected':'');
+    button.textContent=p.playerName+' ('+p.handCount+'枚)';
+    button.onclick=function(){spectatorTargetId=p.playerId;renderSpectatorView(currentState);};
+    tabs.appendChild(button);
+  });
+  const target=targets.find(function(p){return p.playerId===spectatorTargetId;});
+  if(!target)return;
+  if(!Array.isArray(target.hand) || target.hand.length!==target.handCount){
+    cards.textContent='手札を取得できません。画面の更新をお試しください。';
+    return;
+  }
+  target.hand.forEach(function(card){
+    const node=cardElement(card,false,-1);
+    node.disabled=true;
+    cards.appendChild(node);
+  });
+}
+
+function celebrateOwnFinish(state){
+  const self=state.players.find(function(p){return p.self;});
+  if(!self || !self.rank || celebratedRoomId===state.roomId)return;
+  celebratedRoomId=state.roomId;
+  const overlay=byId('finishCelebration');
+  byId('finishCelebrationRank').textContent='RANK '+self.rank+' 確定';
+  overlay.classList.remove('hidden');
+  clearTimeout(finishCelebrationTimer);
+  finishCelebrationTimer=setTimeout(function(){overlay.classList.add('hidden');},2800);
+}
+
+function resetSpectatorView(){
+  spectatorTargetId=null;
+  celebratedRoomId=null;
+  clearTimeout(finishCelebrationTimer);
+  byId('finishCelebration').classList.add('hidden');
 }
 
 function renderRules(state){
