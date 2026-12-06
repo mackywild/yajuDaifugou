@@ -96,12 +96,26 @@ public class PlayerResponse {
                     "プレイヤーはnullにできません。");
         }
 
-        boolean self =
-                player.getId().equals(requestPlayerId);
+        return from(player, requestPlayerId, false);
+    }
+
+    /**
+     * 本人の順位がサーバーで確定した観戦者にだけ、他プレイヤーの手札を公開する。
+     * 呼び出し側が閲覧資格を検証し、一般のプレイヤーへは適用しない。
+     */
+    public static PlayerResponse from(
+            Player player,
+            String requestPlayerId,
+            boolean spectatorCanSeeHands) {
+
+        if (player == null) {
+            throw new IllegalArgumentException("プレイヤーはnullにできません。");
+        }
+        boolean self = player.getId().equals(requestPlayerId);
 
         List<CardResponse> hand;
 
-        if (self) {
+        if (self || spectatorCanSeeHands) {
             hand = player.getHand()
                     .stream()
                     .map(CardResponse::from)
