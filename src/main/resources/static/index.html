@@ -794,10 +794,10 @@
             </label>
             <div class="rule-grid" style="margin-top:12px">
               <label class="rule"><input type="checkbox" id="roomRuleRevolution"> 革命</label>
-              <label class="rule"><input type="checkbox" id="roomRuleEightCut"> 8切り</label>
+              <label class="rule"><input type="checkbox" id="roomRuleEightCut" onchange="syncRoomRuleDependencies()"> 8切り</label>
               <label class="rule"><input type="checkbox" id="roomRuleMarkLock"> マーク縛り</label>
               <label class="rule"><input type="checkbox" id="roomRuleSevenTransfer"> 7渡し</label>
-              <label class="rule"><input type="checkbox" id="roomRuleYaju"> 野獣ルール</label>
+              <label class="rule"><input type="checkbox" id="roomRuleYaju" onchange="syncRoomRuleDependencies()"> 野獣ルール</label>
               <label class="rule"><input type="checkbox" id="roomRuleJackBack"> Jバック</label>
               <label class="rule"><input type="checkbox" id="roomRuleForbiddenFinish"> 禁止上がり</label>
             </div>
@@ -1944,15 +1944,24 @@ function render(state){
   processEvents(state.events||[]);
   syncGameAudio(state);
   if(state.finished){
+    byId('roomRuleEditor').open=false;
     renderResult(state);
     celebrateOwnFinish(state);
     return;
   }
   if(!state.started){renderRoom(state);return;}
+  byId('roomRuleEditor').open=false;
   renderGame(state);
   TurnNotice.update(state);
   celebrateOwnFinish(state);
   maybeStartCpuSequence();
+}
+
+function syncRoomRuleDependencies(){
+  const yaju=byId('roomRuleYaju');
+  const eight=byId('roomRuleEightCut');
+  if(yaju.checked)eight.checked=true;
+  eight.disabled=yaju.checked || (currentState && currentState.gameMode==='MULTI_YAJU_CHALLENGE');
 }
 
 function roomRulesFromForm(){
@@ -1977,7 +1986,7 @@ function setRoomRulesForm(rules,allYaju){
   byId('roomRuleJokerCount').value=String(rules.jokerCount);
   Object.keys(values).forEach(function(key){byId('roomRule'+key).checked=Boolean(values[key]);});
   byId('roomRuleYaju').disabled=allYaju;
-  byId('roomRuleEightCut').disabled=allYaju;
+  syncRoomRuleDependencies();
   byId('roomRuleConstraint').textContent=allYaju
     ? '全員野獣チャレンジでは、野獣ルールと8切りは必須です。'
     : '野獣ルールを有効にする場合、8切りも有効にしてください。';
@@ -2005,7 +2014,9 @@ function renderRoomRules(state,allYaju){
   });
   summary.appendChild(tags);
   const editor=byId('roomRuleEditor');
-  editor.classList.toggle('hidden',!state.host);
+  const multiplayer=state.gameMode==='MULTIPLAYER'||state.gameMode==='MULTI_YAJU_CHALLENGE';
+  editor.classList.toggle('hidden',!state.host || !multiplayer);
+  if(!state.host || !multiplayer)editor.open=false;
   // ポーリング中でも入力途中の設定を消さない。閉じている間だけサーバー正本を反映する。
   if(!editor.open)setRoomRulesForm(rules,allYaju);
 }
