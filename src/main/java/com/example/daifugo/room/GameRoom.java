@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.security.SecureRandom;
 
 import com.example.daifugo.game.config.GameLimits;
@@ -38,6 +41,12 @@ public class GameRoom {
 
     /** ゲーム進行処理 */
     private GameEngine gameEngine;
+
+    /** 部屋IDと独立した現在の対戦ID。再戦するたびに発行する。 */
+    private String matchId;
+
+    /** 同じ部屋で終了した対戦のサーバー確定結果。再戦後の戦績復元に使用。 */
+    private final Map<String, List<CompletedMatchResult>> completedMatches = new LinkedHashMap<>();
 
     /** ゲーム開始済みか */
     private boolean started;
@@ -285,10 +294,89 @@ public class GameRoom {
                 "gameEngine must not be null"
         );
 
+        this.matchId = UUID.randomUUID().toString();
         this.started = true;
         touch();
     }
 
+
+    /** 現在の対戦に固有のID（待機中はnull）。 */
+    public String getMatchId() {
+        return matchId;
+    }
+
+    /** サーバーで確定した本人別の試合結果。 */
+    public record CompletedMatchResult(
+            String matchId, String playerId, int rank, boolean yajuTarget,
+            boolean yajuSuccess, boolean challenge) {}
+
+    /** 試合を終えた本人の過去の結果だけを取り出す。 */
+    public List<CompletedMatchResult> getCompletedMatchesFor(String playerId) {
+        return completedMatches.values().stream()
+                .flatMap(List::stream)
+                .filter(result -> result.playerId().equals(playerId))
+                .toList();
+    }
+
+    /** 戦績保存用に終了済み試合の結果を解決する。 */
+    public CompletedMatchResult getCompletedMatchResult(String id, String playerId) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("試合IDが不正です");
+        }
+        if (id.equals(matchId) && isFinished()) {
+            return resultFor(gameState, id, playerId);
+        }
+        return completedMatches.getOrDefault(id, List.of()).stream()
+                .filter(record -> record.playerId().equals(playerId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("指定された試合の結果が存在しません"));
+    }
+
+    private CompletedMatchResult resultFor(GameState state, String id, String playerId) {
+        Player player = state.getPlayers().stream()
+                .filter(candidate -> candidate.getId().equals(playerId) && !candidate.isCpu())
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("対戦参加者ではありません"));
+        if (player.getRank() == null) {
+            throw new IllegalStateException("順位が確定していません");
+        }
+        return new CompletedMatchResult(id, player.getId(), player.getRank(),
+                player.isYajuTarget(),
+                player.getYajuStatus() == com.example.daifugo.game.domain.YajuStatus.COMPLETED,
+                gameMode == GameMode.YAJU_CHALLENGE
+                        || gameMode == GameMode.MULTI_YAJU_CHALLENGE);
+    }
+
+    /**
+     * 同じ参加者・部屋・ホストで待機状態に戻す。
+     * 終了済み試合の順位を保存し、全員の手札・パス・順位を新しいPlayerへ置き換える。
+     */
+    public void prepareRematch() {
+        if (gameMode != GameMode.MULTIPLAYER && gameMode != GameMode.MULTI_YAJU_CHALLENGE) {
+            throw new IllegalStateException("再戦待機はマルチプレイのみ対応しています");
+        }
+        if (!isFinished()) {
+            throw new IllegalStateException("対戦終了後のみ次の試合を準備できます");
+        }
+        List<CompletedMatchResult> completed = gameState.getPlayers().stream()
+                .filter(player -> !player.isCpu())
+                .map(player -> resultFor(gameState, matchId, player.getId()))
+                .toList();
+        completedMatches.put(matchId, completed);
+
+        List<Player> freshPlayers = players.stream().map(player ->
+                player.isCpu()
+                        ? Player.cpu(player.getId(), player.getName(), player.getCpuDifficulty())
+                        : new Player(player.getId(), player.getName())
+        ).toList();
+        players.clear();
+        players.addAll(freshPlayers);
+        gameState = null;
+        gameEngine = null;
+        matchId = null;
+        started = false;
+        touch();
+    }
 
     /**
      * ゲームが終了済みか判定する。
