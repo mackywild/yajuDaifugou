@@ -1,0 +1,44 @@
+name: Web Turn Notice Test
+
+on:
+  push:
+    branches: [deskDevlop]
+    paths:
+      - 'src/main/resources/static/index.html'
+      - 'src/main/resources/static/turn-notice.js'
+      - 'tests/turn-notice.test.cjs'
+      - '.github/workflows/web-turn-notice.yml'
+  pull_request:
+    paths:
+      - 'src/main/resources/static/index.html'
+      - 'src/main/resources/static/turn-notice.js'
+      - 'tests/turn-notice.test.cjs'
+      - '.github/workflows/web-turn-notice.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  turn-notice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test turn notification
+        run: node --test tests/turn-notice.test.cjs
+      - name: Validate inline Web JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const text = fs.readFileSync('src/main/resources/static/index.html', 'utf8');
+          const inline = text.match(/<script>\s*([\s\S]*?)<\/script>/);
+          if (!inline) throw new Error('Inline game JavaScript not found');
+          new Function(inline[1]);
+          new Function(fs.readFileSync('src/main/resources/static/turn-notice.js','utf8'));
+          NODE
