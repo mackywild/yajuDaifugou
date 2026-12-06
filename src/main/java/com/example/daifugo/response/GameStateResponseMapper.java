@@ -71,10 +71,17 @@ public class GameStateResponseMapper {
                 ? room.getPlayers()
                 : gameState.getPlayers();
 
+        // 対戦進行中は「順位が確定した本人」だけが観戦権限を持つ。
+        // クライアントの自己申告ではなく、サーバー正本の順位で判定する。
+        boolean spectatorCanSeeHands = !gameState.isFinished()
+                && gameState.getPlayers().stream()
+                    .anyMatch(p -> p.getId().equals(requestPlayerId) && p.hasFinished());
+
         List<PlayerResponse> players =
                 createPlayerResponses(
                         responsePlayers,
-                        requestPlayerId);
+                        requestPlayerId,
+                        spectatorCanSeeHands);
 
         String currentPlayerId = null;
         if (!gameState.isFinished()) {
@@ -156,12 +163,17 @@ public class GameStateResponseMapper {
     private List<PlayerResponse> createPlayerResponses(
             List<Player> players,
             String requestPlayerId) {
+        return createPlayerResponses(players, requestPlayerId, false);
+    }
+
+    private List<PlayerResponse> createPlayerResponses(
+            List<Player> players,
+            String requestPlayerId,
+            boolean spectatorCanSeeHands) {
 
         return players.stream()
-                .map(player ->
-                        PlayerResponse.from(
-                                player,
-                                requestPlayerId))
+                .map(player -> PlayerResponse.from(
+                        player, requestPlayerId, spectatorCanSeeHands))
                 .toList();
     }
 }
