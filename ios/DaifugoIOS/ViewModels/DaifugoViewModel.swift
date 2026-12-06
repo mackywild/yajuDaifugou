@@ -74,6 +74,7 @@ final class DaifugoViewModel: ObservableObject {
     func createRoom() { action { try await self.createRoomImpl() } }
     func joinRoom() { action { try await self.joinRoomImpl() } }
     func startCpuGame() { action { try await self.startCpuGameImpl() } }
+    func prepareRematch() { action { try await self.prepareRematchImpl() } }
     func startGame() { action { try await self.startGameImpl() } }
     func playSelected() { action { try await self.playSelectedImpl() } }
     func pass() { action { try await self.passImpl() } }
@@ -224,6 +225,14 @@ final class DaifugoViewModel: ObservableObject {
         startRealtime(roomId: state.roomId)
     }
 
+    private func prepareRematchImpl() async throws {
+        guard let gameState, gameState.finished, gameState.host,
+              gameState.gameMode == "MULTIPLAYER" || gameState.gameMode == "MULTI_YAJU_CHALLENGE" else {
+            throw APIError(message: "再戦は終了後にホストのみ操作できます", statusCode: nil)
+        }
+        applyGameState(try await api.rematch(roomId: requireRoomId()))
+    }
+
     private func startGameImpl() async throws {
         let roomId = try requireRoomId()
         applyGameState(try await api.start(roomId: roomId))
@@ -337,8 +346,13 @@ final class DaifugoViewModel: ObservableObject {
     }
 
     private func applyGameState(_ next: GameStateDTO) {
-        processGameEvents(next)
+        // 再戦でイベント採番が1から再開するため、以前のイベントIDを引き継がない。
         let previous = gameState
+        if previous?.matchId != next.matchId {
+            lastHandledEventId = 0
+            ruleCutIns.removeAll()
+        }
+        processGameEvents(next)
         let turnChanged = previous?.currentPlayerId != next.currentPlayerId
         let handChanged = previous?.selfPlayer?.hand != next.selfPlayer?.hand
         if turnChanged || handChanged { selectedCardIndices.removeAll() }
