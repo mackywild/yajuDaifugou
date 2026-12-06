@@ -53,6 +53,6 @@ public class MaintenanceService {
         }
         return path.equals("/api/rooms")
                 || path.matches("^/api/rooms/(cpu|challenge|multi-yaju)$")
-                || path.matches("^/api/rooms/[^/]+/(join|start|shuffle|rematch)$");
+                || path.matches("^/api/rooms/[^/]+/(join|start|shuffle|rematch|rules)$");
     }
 }
