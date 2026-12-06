@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.security.SecureRandom;
 
 import com.example.daifugo.game.config.GameLimits;
 import com.example.daifugo.game.domain.GameState;
@@ -233,6 +234,26 @@ public class GameRoom {
      */
     public boolean isStarted() {
         return started;
+    }
+
+    /**
+     * 待機中の進行順を入れ替える。ホスト権限はシャッフル対象外で固定される。
+     * ホスト認証と同期処理はGameRoomServiceで実行する。
+     */
+    public void shufflePlayerOrder(SecureRandom random) {
+        Objects.requireNonNull(random, "random must not be null");
+        if (started) {
+            throw new IllegalStateException("ゲーム開始後は順番をシャッフルできません");
+        }
+        if (players.size() < 2) {
+            throw new IllegalStateException("シャッフルには2人以上必要です");
+        }
+        List<Player> previous = new ArrayList<>(players);
+        Collections.shuffle(players, random);
+        if (players.equals(previous)) {
+            Collections.rotate(players, 1);
+        }
+        touch();
     }
 
     /**
