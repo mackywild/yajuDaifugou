@@ -30,6 +30,7 @@ class MaintenanceServiceTest {
         assertTrue(service.blocks("POST", "/api/rooms/abc123/join"));
         assertTrue(service.blocks("POST", "/api/rooms/abc123/start"));
         assertTrue(service.blocks("POST", "/api/rooms/abc123/shuffle"));
+        assertTrue(service.blocks("POST", "/api/rooms/abc123/rematch"));
         assertFalse(service.blocks("POST", "/api/rooms/abc123/play"));
         assertFalse(service.blocks("GET", "/api/rooms/abc123/state"));
         assertFalse(service.blocks("GET", "/api/system/status"));
