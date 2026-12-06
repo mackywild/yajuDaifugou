@@ -474,6 +474,8 @@
       border-radius:24px;background:linear-gradient(145deg,#183325,#050907);
       box-shadow:0 18px 80px #000,0 0 36px rgba(216,184,90,.3)}
     .your-turn-notice-icon{font-size:3rem;color:var(--gold2)}
+    .room-order-number{display:inline-grid;place-items:center;min-width:32px;height:32px;
+      border-radius:50%;background:var(--green);border:1px solid var(--gold);color:var(--gold2)}
     .your-turn-notice-title{font-size:clamp(2.1rem,7vw,3.7rem);font-weight:1000;color:var(--gold2)}
   </style>
 </head>
@@ -716,6 +718,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="shareRoomButton" class="btn dark" onclick="copyInvite()">招待リンクをコピー</button>
+            <button id="shuffleRoomButton" class="btn dark" onclick="shuffleRoomOrder()">順番をシャッフル</button>
             <button id="startRoomButton" class="btn gold" onclick="startRoomGame()">GAME START</button>
             <button class="btn dark" onclick="leaveRoom()">退出</button>
           </div>
@@ -1538,7 +1541,7 @@ async function startConfiguredGame(){
     cutinBusy=false;
     lastEventId=0;
     sessionStorage.setItem('yaju.pc.lastEventId','0');
-    const endpoint=setupMode==='challenge'?'/api/rooms/challenge':'/api/rooms/cpu';
+    const endpoint=(setupMode==='challenge'?'/api/rooms/challenge':'/api/rooms/cpu')+'?waiting=true';
     const state=await api(endpoint,{method:'POST',body:JSON.stringify(setupBody())});
     bindRoom(state.roomId);
     currentState=state;
@@ -1662,10 +1665,26 @@ function closeRealtime(){
   byId('networkPill').textContent='● BROWSER';
 }
 
+async function shuffleRoomOrder(){
+  if(!roomId || !currentState || currentState.started || !currentState.host)return;
+  const button=byId('shuffleRoomButton');
+  button.disabled=true;
+  try{
+    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/shuffle',{method:'POST'});
+    currentState=state;
+    render(state);
+  }catch(e){
+    toast(e.message,true);
+  }finally{
+    if(!button.classList.contains('hidden'))button.disabled=false;
+  }
+}
+
 async function startRoomGame(){
   try{
     const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/start',{method:'POST'});
     currentState=state;render(state);
+    connectSocket();
   }catch(e){toast(e.message,true);}
 }
 
@@ -1740,9 +1759,11 @@ function renderRoom(state){
   byId('roomCode').textContent=state.roomId;
   const multiplayer=state.gameMode==='MULTIPLAYER' || state.gameMode==='MULTI_YAJU_CHALLENGE';
   const allYaju=state.gameMode==='MULTI_YAJU_CHALLENGE';
-  byId('roomMeta').textContent=(allYaju?'ALL YAJU 2-4':'ONLINE')+' / '+state.players.length+(allYaju?'/4':'')+' PLAYERS';
+  byId('roomMeta').textContent=(allYaju?'ALL YAJU 2-4':(multiplayer?'ONLINE':'SOLO'))+' / '+state.players.length+(allYaju?'/4':'')+' PLAYERS / 上から進行順';
   byId('shareRoomButton').classList.toggle('hidden',!multiplayer);
-  byId('startRoomButton').classList.toggle('hidden',!state.host || !multiplayer);
+  byId('startRoomButton').classList.toggle('hidden',!state.host);
+  byId('shuffleRoomButton').classList.toggle('hidden',!state.host);
+  byId('shuffleRoomButton').disabled=state.players.length<2;
   byId('startRoomButton').textContent=allYaju?'ALL YAJU START':'GAME START';
   byId('startRoomButton').disabled=state.players.length<2 || (allYaju && state.players.length>4);
   const container=byId('roomPlayers');container.innerHTML='';
@@ -1750,7 +1771,7 @@ function renderRoom(state){
     const el=document.createElement('div');
     el.className='player';
     el.dataset.playerId=p.playerId;
-    el.innerHTML='<div class="player-head">'+avatarMarkup(p,state,false)+
+    el.innerHTML='<div class="player-head"><strong class="room-order-number">'+(state.players.indexOf(p)+1)+'</strong>'+avatarMarkup(p,state,false)+
       '<div><strong>'+esc(p.playerName)+(p.self?' <span style="color:var(--gold)">YOU</span>':'')+'</strong>'+
       '<div class="mini">'+(p.cpu?'CPU '+esc(p.cpuDifficulty||''):'PLAYER')+' / HAND '+p.handCount+'</div></div></div>';
     container.appendChild(el);
