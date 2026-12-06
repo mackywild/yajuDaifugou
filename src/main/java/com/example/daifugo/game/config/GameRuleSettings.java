@@ -3,7 +3,7 @@ package com.example.daifugo.game.config;
 /**
  * 対戦ごとの特殊ルール設定。
  *
- * CPU戦ではメニューから変更でき、マルチプレイはstandard()を使用する。
+ * CPU戦では開始前の設定画面から、マルチプレイではホストが待機中に変更できる。
  */
 public record GameRuleSettings(
         int jokerCount,
@@ -24,7 +24,7 @@ public record GameRuleSettings(
         }
     }
 
-    /** 現行マルチプレイと同じ標準ルール。 */
+    /** 新しい部屋を作る際の初期ルール。 */
     public static GameRuleSettings standard() {
         return new GameRuleSettings(
                 1,
