@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -105,6 +106,7 @@ public class GameApiController {
     @PostMapping("/cpu")
     public GameStateResponse createCpuGame(
             @RequestBody CpuGameRequest request,
+            @RequestParam(defaultValue = "false") boolean waiting,
             HttpSession session) {
 
         ensureNotBoundToRoom(session);
@@ -128,12 +130,11 @@ public class GameApiController {
                 request.forbiddenFinish()
         );
 
-        CpuGameService.CpuGameCreation creation = cpuGameService.createGameForAnimatedClient(
-                request.playerName().trim(),
-                request.cpuCount(),
-                difficulty,
-                settings
-        );
+        CpuGameService.CpuGameCreation creation = waiting
+                ? cpuGameService.createWaitingGameForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings, false)
+                : cpuGameService.createGameForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings);
         GameRoom room = creation.room();
         Player human = creation.humanPlayer();
         bindSession(session, room.getRoomId(), human.getId());
@@ -149,6 +150,7 @@ public class GameApiController {
     @PostMapping("/challenge")
     public GameStateResponse createYajuChallenge(
             @RequestBody CpuGameRequest request,
+            @RequestParam(defaultValue = "false") boolean waiting,
             HttpSession session) {
 
         ensureNotBoundToRoom(session);
@@ -172,12 +174,11 @@ public class GameApiController {
                 request.forbiddenFinish()
         );
 
-        CpuGameService.CpuGameCreation creation = cpuGameService.createYajuChallengeForAnimatedClient(
-                request.playerName().trim(),
-                request.cpuCount(),
-                difficulty,
-                settings
-        );
+        CpuGameService.CpuGameCreation creation = waiting
+                ? cpuGameService.createWaitingGameForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings, true)
+                : cpuGameService.createYajuChallengeForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings);
         GameRoom room = creation.room();
         Player human = creation.humanPlayer();
         bindSession(session, room.getRoomId(), human.getId());
@@ -226,6 +227,24 @@ public class GameApiController {
     }
 
     /**
+     * ゲーム開始前の進行順をシャッフルする。本人のホスト権限をサーバーで検証する。
+     */
+    @PostMapping("/{roomId}/shuffle")
+    public GameStateResponse shuffle(
+            @PathVariable String roomId,
+            HttpSession session) {
+
+        String playerId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.shufflePlayerOrder(roomId, playerId);
+        GameStateResponse response;
+        synchronized (room) {
+            response = responseMapper.map(room, playerId);
+        }
+        webSocketHandler.broadcastStateChanged(roomId);
+        return response;
+    }
+
+    /**
      * ホストがゲームを開始する。
      */
     @PostMapping("/{roomId}/start")
@@ -245,6 +264,8 @@ public class GameApiController {
 
             if (room.getGameMode() == GameMode.MULTI_YAJU_CHALLENGE) {
                 roomService.startAllYajuChallenge(roomId);
+            } else if (room.getGameMode() == GameMode.YAJU_CHALLENGE) {
+                roomService.startYajuChallenge(roomId, playerId);
             } else {
                 roomService.startGame(roomId);
             }
