@@ -2,7 +2,7 @@ name: Android Build
 
 on:
   push:
-    branches: [ main, develop, 'feature/**' ]
+    branches: [ main, develop, deskDevlop, 'feature/**' ]
     paths:
       - 'android/**'
       - 'src/main/java/com/example/daifugo/game/**'
