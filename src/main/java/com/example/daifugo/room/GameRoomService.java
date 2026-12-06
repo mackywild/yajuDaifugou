@@ -122,6 +122,21 @@ public class GameRoomService {
     }
 
     /**
+     * セッションで認証したホストのみ、対戦開始前にルール設定を変更できる。
+     * 開始・シャッフルと同じ部屋ロックで競合を防止する。
+     */
+    public GameRoom changeRuleSettings(String roomId, String playerId, GameRuleSettings settings) {
+        GameRoom room = getRoom(roomId);
+        synchronized (room) {
+            if (!room.containsPlayer(playerId) || !room.isHost(playerId)) {
+                throw new IllegalStateException("ルール変更は部屋のオーナーのみ可能です");
+            }
+            room.changeRuleSettings(settings);
+            return room;
+        }
+    }
+
+    /**
      * 指定されたプレイヤーを部屋から退出させる。
      * 退出後に参加者が0人になった場合は部屋自体も削除する。
      *
