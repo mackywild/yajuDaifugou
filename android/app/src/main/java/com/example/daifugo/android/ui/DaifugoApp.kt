@@ -4346,6 +4346,27 @@ private fun ResultScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                 )
             }
 
+            if (!game.isLocalCpuGame
+                && (game.gameMode == "MULTIPLAYER" || game.gameMode == "MULTI_YAJU_CHALLENGE")) {
+                item {
+                    if (game.host) {
+                        Button(
+                            onClick = viewModel::prepareRematch,
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CasinoGold,
+                                contentColor = Color(0xFF171006),
+                            ),
+                        ) {
+                            Text("同じ部屋で続ける ▶", fontWeight = FontWeight.Black)
+                        }
+                    } else {
+                        Text("部屋はそのままです。ホストの次の試合準備をお待ちください。",
+                            color = Color.White.copy(alpha = 0.72f))
+                    }
+                }
+            }
+
             item {
                 Button(
                     onClick = viewModel::leaveRoom,
@@ -4358,7 +4379,7 @@ private fun ResultScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                     ),
                 ) {
                     Text(
-                        "RETURN TO LOUNGE  ▶",
+                        "部屋から退出する",
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.3.sp,
                     )
