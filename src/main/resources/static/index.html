@@ -497,6 +497,10 @@
     }
     /* PC／タブレットのプレイログは従来どおり表示する。 */
     .mobile-play-log{display:none}
+    .room-rule-editor-summary{cursor:pointer;color:var(--gold);font-weight:900;padding:4px 0}
+    #roomRuleEditor[open] .room-rule-editor-summary{margin-bottom:12px}
+    #roomRuleSummary .room-rule-summary-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    #roomRuleSummary .pill{font-size:.72rem}
     /* Full-screen, persistent turn prompt; no timeout or backdrop dismissal. */
     .your-turn-notice{position:fixed;inset:0;z-index:5000;display:grid;place-items:center;
       width:100%;min-height:100dvh;border:0;padding:22px;
@@ -778,6 +782,29 @@
             <button class="btn dark" onclick="leaveRoom()">退出</button>
           </div>
         </div>
+        <div id="roomRuleSummary" class="form-section" style="margin:12px 0" aria-live="polite"></div>
+        <details id="roomRuleEditor" class="form-section hidden" style="margin-bottom:12px">
+          <summary class="room-rule-editor-summary">⚙ 対戦ルールを変更（オーナー専用）</summary>
+          <form id="roomRuleForm" onsubmit="saveRoomRules();return false;">
+            <p class="mini">ゲーム開始前のみ変更できます。変更後は参加者全員に反映されます。</p>
+            <label>ジョーカー
+              <select id="roomRuleJokerCount">
+                <option value="0">0枚</option><option value="1">1枚</option><option value="2">2枚</option>
+              </select>
+            </label>
+            <div class="rule-grid" style="margin-top:12px">
+              <label class="rule"><input type="checkbox" id="roomRuleRevolution"> 革命</label>
+              <label class="rule"><input type="checkbox" id="roomRuleEightCut"> 8切り</label>
+              <label class="rule"><input type="checkbox" id="roomRuleMarkLock"> マーク縛り</label>
+              <label class="rule"><input type="checkbox" id="roomRuleSevenTransfer"> 7渡し</label>
+              <label class="rule"><input type="checkbox" id="roomRuleYaju"> 野獣ルール</label>
+              <label class="rule"><input type="checkbox" id="roomRuleJackBack"> Jバック</label>
+              <label class="rule"><input type="checkbox" id="roomRuleForbiddenFinish"> 禁止上がり</label>
+            </div>
+            <p id="roomRuleConstraint" class="mini"></p>
+            <button type="submit" id="roomRuleSaveButton" class="btn gold wide">ルールを保存する</button>
+          </form>
+        </details>
         <div id="roomPlayers" class="players"></div>
       </div>
     </section>
@@ -1928,11 +1955,87 @@ function render(state){
   maybeStartCpuSequence();
 }
 
+function roomRulesFromForm(){
+  return {
+    jokerCount:Number(byId('roomRuleJokerCount').value),
+    revolution:byId('roomRuleRevolution').checked,
+    eightCut:byId('roomRuleEightCut').checked,
+    markLock:byId('roomRuleMarkLock').checked,
+    sevenTransfer:byId('roomRuleSevenTransfer').checked,
+    yajuRule:byId('roomRuleYaju').checked,
+    jackBack:byId('roomRuleJackBack').checked,
+    forbiddenFinish:byId('roomRuleForbiddenFinish').checked
+  };
+}
+
+function setRoomRulesForm(rules,allYaju){
+  const values={
+    Revolution:rules.revolution,EightCut:rules.eightCut,MarkLock:rules.markLock,
+    SevenTransfer:rules.sevenTransfer,Yaju:rules.yajuRule,
+    JackBack:rules.jackBack,ForbiddenFinish:rules.forbiddenFinish
+  };
+  byId('roomRuleJokerCount').value=String(rules.jokerCount);
+  Object.keys(values).forEach(function(key){byId('roomRule'+key).checked=Boolean(values[key]);});
+  byId('roomRuleYaju').disabled=allYaju;
+  byId('roomRuleEightCut').disabled=allYaju;
+  byId('roomRuleConstraint').textContent=allYaju
+    ? '全員野獣チャレンジでは、野獣ルールと8切りは必須です。'
+    : '野獣ルールを有効にする場合、8切りも有効にしてください。';
+}
+
+function renderRoomRules(state,allYaju){
+  const rules=state.ruleSettings;
+  const labels=[
+    'ジョーカー '+rules.jokerCount+'枚',
+    rules.revolution?'革命 ON':'革命 OFF',
+    rules.eightCut?'8切り ON':'8切り OFF',
+    rules.markLock?'マーク縛り ON':'マーク縛り OFF',
+    rules.sevenTransfer?'7渡し ON':'7渡し OFF',
+    rules.yajuRule?'野獣ルール ON':'野獣ルール OFF',
+    rules.jackBack?'Jバック ON':'Jバック OFF',
+    rules.forbiddenFinish?'禁止上がり ON':'禁止上がり OFF'
+  ];
+  const summary=byId('roomRuleSummary');
+  summary.replaceChildren();
+  const title=document.createElement('strong');title.textContent='対戦ルール';summary.appendChild(title);
+  const tags=document.createElement('div');tags.className='room-rule-summary-tags';
+  labels.forEach(function(label){
+    const item=document.createElement('span');item.className='pill';
+    item.textContent=label;tags.appendChild(item);
+  });
+  summary.appendChild(tags);
+  const editor=byId('roomRuleEditor');
+  editor.classList.toggle('hidden',!state.host);
+  // ポーリング中でも入力途中の設定を消さない。閉じている間だけサーバー正本を反映する。
+  if(!editor.open)setRoomRulesForm(rules,allYaju);
+}
+
+async function saveRoomRules(){
+  if(!roomId || !currentState || currentState.started || !currentState.host)return;
+  const allYaju=currentState.gameMode==='MULTI_YAJU_CHALLENGE';
+  const rules=roomRulesFromForm();
+  if(allYaju){rules.yajuRule=true;rules.eightCut=true;}
+  if(rules.yajuRule && !rules.eightCut){toast('野獣ルールでは8切りも有効にしてください',true);return;}
+  const button=byId('roomRuleSaveButton');
+  button.disabled=true;
+  try{
+    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/rules',{
+      method:'POST',body:JSON.stringify(rules)
+    });
+    byId('roomRuleEditor').open=false;
+    currentState=state;
+    render(state);
+    toast('対戦ルールを更新しました');
+  }catch(error){toast(error.message,true);}
+  finally{button.disabled=false;}
+}
+
 function renderRoom(state){
   showOnly('roomScreen');
   byId('roomCode').textContent=state.roomId;
   const multiplayer=state.gameMode==='MULTIPLAYER' || state.gameMode==='MULTI_YAJU_CHALLENGE';
   const allYaju=state.gameMode==='MULTI_YAJU_CHALLENGE';
+  renderRoomRules(state,allYaju);
   byId('roomMeta').textContent=(allYaju?'ALL YAJU 2-4':(multiplayer?'ONLINE':'SOLO'))+' / '+state.players.length+(allYaju?'/4':'')+' PLAYERS / 上から進行順';
   byId('shareRoomButton').classList.toggle('hidden',!multiplayer);
   byId('startRoomButton').classList.toggle('hidden',!state.host);
