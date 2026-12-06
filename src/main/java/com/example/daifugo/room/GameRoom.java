@@ -307,7 +307,7 @@ public class GameRoom {
 
     /** サーバーで確定した本人別の試合結果。 */
     public record CompletedMatchResult(
-            String matchId, String playerId, int rank, boolean yajuTarget,
+            String matchId, String playerId, int rank, int playerCount, boolean yajuTarget,
             boolean yajuSuccess, boolean challenge) {}
 
     /** 試合を終えた本人の過去の結果だけを取り出す。 */
@@ -341,7 +341,7 @@ public class GameRoom {
             throw new IllegalStateException("順位が確定していません");
         }
         return new CompletedMatchResult(id, player.getId(), player.getRank(),
-                player.isYajuTarget(),
+                state.getPlayers().size(), player.isYajuTarget(),
                 player.getYajuStatus() == com.example.daifugo.game.domain.YajuStatus.COMPLETED,
                 gameMode == GameMode.YAJU_CHALLENGE
                         || gameMode == GameMode.MULTI_YAJU_CHALLENGE);
