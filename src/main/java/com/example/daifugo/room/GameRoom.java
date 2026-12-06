@@ -34,7 +34,7 @@ public class GameRoom {
     private final GameMode gameMode;
 
     /** この対戦で使用するルール設定 */
-    private final GameRuleSettings ruleSettings;
+    private GameRuleSettings ruleSettings;
 
     /** ゲームの現在状態 */
     private GameState gameState;
@@ -100,6 +100,26 @@ public class GameRoom {
 
     public GameRuleSettings getRuleSettings() {
         return ruleSettings;
+    }
+
+    /**
+     * ゲーム開始前のマルチ部屋だけ設定変更可能。
+     * 部屋のロックとホスト本人の判定はサービス側で行う。
+     */
+    public void changeRuleSettings(GameRuleSettings settings) {
+        Objects.requireNonNull(settings, "settings must not be null");
+        if (gameMode != GameMode.MULTIPLAYER && gameMode != GameMode.MULTI_YAJU_CHALLENGE) {
+            throw new IllegalStateException("マルチ部屋のみルール変更できます");
+        }
+        if (started) {
+            throw new IllegalStateException("対戦開始後はルールを変更できません");
+        }
+        if (gameMode == GameMode.MULTI_YAJU_CHALLENGE
+                && (!settings.yajuRule() || !settings.eightCut())) {
+            throw new IllegalArgumentException("全員野獣チャレンジは野獣ルールと8切りが必須です");
+        }
+        this.ruleSettings = settings;
+        touch();
     }
 
     /**
