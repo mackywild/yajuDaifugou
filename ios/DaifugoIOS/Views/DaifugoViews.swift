@@ -255,6 +255,38 @@ private struct LobbyView: View {
 
 private struct RoomView: View {
     @ObservedObject var viewModel: DaifugoViewModel
+    @State private var editingRules = false
+    @State private var draftJoker = 1
+    @State private var draftRevolution = true
+    @State private var draftEightCut = true
+    @State private var draftMarkLock = true
+    @State private var draftSevenTransfer = true
+    @State private var draftYaju = true
+    @State private var draftJackBack = true
+    @State private var draftForbiddenFinish = true
+
+    private func loadRules(_ rules: RuleSettingsDTO) {
+        draftJoker = rules.jokerCount
+        draftRevolution = rules.revolution
+        draftEightCut = rules.eightCut
+        draftMarkLock = rules.markLock
+        draftSevenTransfer = rules.sevenTransfer
+        draftYaju = rules.yajuRule
+        draftJackBack = rules.jackBack
+        draftForbiddenFinish = rules.forbiddenFinish
+    }
+
+    private func saveRules(allYaju: Bool) {
+        let rules = RuleSettingsDTO(
+            jokerCount: draftJoker, revolution: draftRevolution,
+            eightCut: allYaju || draftEightCut,
+            markLock: draftMarkLock, sevenTransfer: draftSevenTransfer,
+            yajuRule: allYaju || draftYaju, jackBack: draftJackBack,
+            forbiddenFinish: draftForbiddenFinish
+        )
+        viewModel.updateRoomRules(rules)
+        editingRules = false
+    }
 
     var body: some View {
         if let game = viewModel.gameState {
@@ -281,6 +313,59 @@ private struct RoomView: View {
                                 Spacer()
                             }
                             if index < game.players.count - 1 { Divider() }
+                        }
+                    }
+                    Panel("対戦ルール") {
+                        Text("ジョーカー \(game.ruleSettings.jokerCount)枚")
+                            .font(.subheadline.bold())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("革命 \(game.ruleSettings.revolution ? "ON" : "OFF") / 8切り \(game.ruleSettings.eightCut ? "ON" : "OFF")")
+                            Text("マーク縛り \(game.ruleSettings.markLock ? "ON" : "OFF") / 7渡し \(game.ruleSettings.sevenTransfer ? "ON" : "OFF")")
+                            Text("野獣ルール \(game.ruleSettings.yajuRule ? "ON" : "OFF") / Jバック \(game.ruleSettings.jackBack ? "ON" : "OFF")")
+                            Text("禁止上がり \(game.ruleSettings.forbiddenFinish ? "ON" : "OFF")")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+
+                        if game.host {
+                            Button(editingRules ? "編集を閉じる" : "⚙ ルールを変更する") {
+                                if !editingRules { loadRules(game.ruleSettings) }
+                                editingRules.toggle()
+                            }
+                            .buttonStyle(.bordered)
+
+                            if editingRules {
+                                Picker("ジョーカー", selection: $draftJoker) {
+                                    ForEach(0...2, id: \.self) { count in
+                                        Text("\(count)枚").tag(count)
+                                    }
+                                }.pickerStyle(.segmented)
+                                Toggle("革命", isOn: $draftRevolution)
+                                Toggle("8切り", isOn: $draftEightCut)
+                                    .disabled(draftYaju || game.gameMode == "MULTI_YAJU_CHALLENGE")
+                                Toggle("マーク縛り", isOn: $draftMarkLock)
+                                Toggle("7渡し", isOn: $draftSevenTransfer)
+                                Toggle("野獣ルール", isOn: Binding(
+                                    get: { draftYaju },
+                                    set: { enabled in
+                                        draftYaju = enabled
+                                        if enabled { draftEightCut = true }
+                                    }
+                                ))
+                                .disabled(game.gameMode == "MULTI_YAJU_CHALLENGE")
+                                Toggle("Jバック", isOn: $draftJackBack)
+                                Toggle("禁止上がり", isOn: $draftForbiddenFinish)
+                                if game.gameMode == "MULTI_YAJU_CHALLENGE" {
+                                    Text("全員野獣チャレンジは8切りと野獣ルールが必須です。")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Button("ルールを保存する") {
+                                    saveRules(allYaju: game.gameMode == "MULTI_YAJU_CHALLENGE")
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        } else {
+                            Text("ルール変更はオーナーのみ可能です")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     if game.host {
