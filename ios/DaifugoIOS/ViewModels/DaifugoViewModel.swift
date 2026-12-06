@@ -74,6 +74,9 @@ final class DaifugoViewModel: ObservableObject {
     func createRoom() { action { try await self.createRoomImpl() } }
     func joinRoom() { action { try await self.joinRoomImpl() } }
     func startCpuGame() { action { try await self.startCpuGameImpl() } }
+    func updateRoomRules(_ settings: RuleSettingsDTO) {
+        action { try await self.updateRoomRulesImpl(settings) }
+    }
     func prepareRematch() { action { try await self.prepareRematchImpl() } }
     func startGame() { action { try await self.startGameImpl() } }
     func playSelected() { action { try await self.playSelectedImpl() } }
@@ -223,6 +226,19 @@ final class DaifugoViewModel: ObservableObject {
         selectedCardIndices.removeAll()
         applyGameState(state)
         startRealtime(roomId: state.roomId)
+    }
+
+    private func updateRoomRulesImpl(_ settings: RuleSettingsDTO) async throws {
+        guard let gameState, gameState.host, !gameState.started,
+              gameState.gameMode == "MULTIPLAYER" ||
+                  gameState.gameMode == "MULTI_YAJU_CHALLENGE" else {
+            throw APIError(message: "ルール変更は待機中のホストのみ可能です", statusCode: nil)
+        }
+        if settings.yajuRule && !settings.eightCut {
+            throw APIError(message: "野獣ルールには8切りが必須です", statusCode: nil)
+        }
+        applyGameState(try await api.changeRoomRules(roomId: requireRoomId(), rules: settings))
+        infoMessage = "対戦ルールを変更しました"
     }
 
     private func prepareRematchImpl() async throws {
