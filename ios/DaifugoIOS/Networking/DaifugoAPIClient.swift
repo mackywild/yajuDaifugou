@@ -110,6 +110,15 @@ final class DaifugoAPIClient {
         )
     }
 
+    /// 待機中のマルチ部屋のルールをホストが更新する。
+    func changeRoomRules(roomId: String, rules: RuleSettingsDTO) async throws -> GameStateDTO {
+        try await perform(
+            path: "/api/rooms/\(escapePath(roomId))/rules",
+            method: "POST",
+            body: rules
+        )
+    }
+
     /// 終了したマルチ部屋を維持し、次の試合の待機状態に戻す。
     func rematch(roomId: String) async throws -> GameStateDTO {
         try await perform(
