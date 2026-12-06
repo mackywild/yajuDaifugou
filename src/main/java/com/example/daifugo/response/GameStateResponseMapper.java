@@ -57,7 +57,10 @@ public class GameStateResponseMapper {
                     false,
                     SevenTransferResponse.none(),
                     List.of(),
-                    List.of());
+                    List.of(),
+                    room.getMatchId(),
+                    room.getCompletedMatchesFor(requestPlayerId).stream()
+                            .map(CompletedMatchResponse::from).toList());
         }
 
         GameState gameState =
@@ -114,7 +117,10 @@ public class GameStateResponseMapper {
                 gameState.getEvents().stream()
                         .map(GameEventResponse::from)
                         .toList(),
-                legalMoves);
+                legalMoves,
+                room.getMatchId(),
+                room.getCompletedMatchesFor(requestPlayerId).stream()
+                        .map(CompletedMatchResponse::from).toList());
     }
 
     private List<List<CardResponse>> createLegalMoves(
