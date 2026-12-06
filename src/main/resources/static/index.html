@@ -1861,11 +1861,9 @@ function renderGame(state){
   }
   byId('passButton').classList.toggle('hidden',spectator);
   byId('playButton').classList.toggle('hidden',spectator);
+  byId('playButton').closest('.actions').classList.toggle('hidden',spectator);
   byId('spectatorPanel').classList.toggle('hidden',!spectator);
-  if(spectator){
-    byId('legalHint').textContent='順位確定！ 他のプレイヤーの対戦を観戦中';
-    renderSpectatorView(state);
-  }
+  if(spectator)renderSpectatorView(state);
 
   const seven=state.sevenTransfer||{};
   const transfer=!!self && seven.pending && seven.sourcePlayerId===self.playerId;
