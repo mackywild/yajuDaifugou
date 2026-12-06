@@ -123,7 +123,8 @@ public class GameStateResponseMapper {
             String requestPlayerId
     ) {
         if (gameState.isFinished()
-                || !gameState.getCurrentPlayer().getId().equals(requestPlayerId)) {
+                || !gameState.getCurrentPlayer().getId().equals(requestPlayerId)
+                || gameState.getCurrentPlayer().hasFinished()) {
             return List.of();
         }
 
