@@ -1188,6 +1188,9 @@ async function establishFirebaseSession(user){
     progress=defaultProgress();
     localStorage.removeItem('yaju.pc.roomId');
     cloudResultSavedRoomId=null;
+    cloudSavedMatchIds.clear();
+    cloudResultInFlight=null;
+    renderedMatchId=null;
   }
   csrfToken='';
   const response=await api('/api/auth/firebase/session',{
@@ -1336,6 +1339,9 @@ async function signOutGoogle(){
     sessionStorage.removeItem('yaju.pc.firebaseUid');
     csrfToken='';
     cloudResultSavedRoomId=null;
+    cloudSavedMatchIds.clear();
+    cloudResultInFlight=null;
+    renderedMatchId=null;
     progress=defaultProgress();
     playerName='';
     showGoogleLogin();
