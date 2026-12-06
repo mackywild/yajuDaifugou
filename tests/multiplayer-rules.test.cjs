@@ -25,7 +25,7 @@ test('lobby exposes all eight same-as-solo settings', () => {
 
 test('owner-only editing is backed by server state, not user-supplied flag', () => {
   const body = extract('renderRoomRules','saveRoomRules');
-  assert.match(body, /editor\.classList\.toggle\('hidden',!state\.host\)/);
+  assert.match(body, /editor\.classList\.toggle\('hidden',!state\.host \|\| !multiplayer\)/);
   const action = extract('saveRoomRules','renderRoom');
   assert.match(action,/!currentState\.host/);
   assert.match(action,/!currentState \|\| currentState\.started/);
