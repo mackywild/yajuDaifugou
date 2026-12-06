@@ -98,3 +98,13 @@ test('reset clears the prompt on room exit', () => {
   f.controller.update(f.state('me', { roomId: 'room-2' }));
   assert.equal(f.visible(), true);
 });
+
+test('game screen wires the notice to the shared render path', () => {
+  const html = fs.readFileSync(
+    path.join(__dirname, '../src/main/resources/static/index.html'), 'utf8');
+  assert.match(html, /<script src="\/turn-notice\.js"><\/script>/);
+  assert.match(html, /id="yourTurnNotice"/);
+  assert.match(html, /onclick="TurnNotice\.dismiss\(\)"/);
+  assert.match(html, /renderGame\(state\);\s*TurnNotice\.update\(state\);/);
+  assert.match(html, /if\(id!=='gameScreen'\)TurnNotice\.reset\(\);/);
+});
