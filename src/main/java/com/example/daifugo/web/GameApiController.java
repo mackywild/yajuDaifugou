@@ -276,6 +276,25 @@ public class GameApiController {
     }
 
     /**
+     * ホストが終了済みマルチ部屋を解散せず次の試合の待機状態へ戻す。
+     * 他の参加者へWebSocketで更新を通知する。
+     */
+    @PostMapping("/{roomId}/rematch")
+    public GameStateResponse rematch(
+            @PathVariable String roomId,
+            HttpSession session) {
+
+        String playerId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.prepareRematch(roomId, playerId);
+        GameStateResponse response;
+        synchronized (room) {
+            response = responseMapper.map(room, playerId);
+        }
+        webSocketHandler.broadcastStateChanged(roomId);
+        return response;
+    }
+
+    /**
      * 選択したカードを場へ出す。
      */
     @PostMapping("/{roomId}/play")
