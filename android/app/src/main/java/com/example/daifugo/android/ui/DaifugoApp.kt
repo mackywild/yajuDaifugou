@@ -4257,6 +4257,7 @@ private fun RuleCutInOverlay(
     val alpha = remember(cutIn.id) { Animatable(0f) }
     val isEarlyShot = cutIn.type == RuleCutInType.EARLY_SHOT
     val isEightCut = cutIn.type == RuleCutInType.EIGHT_CUT
+    val isPass = cutIn.type == RuleCutInType.PASS
 
     LaunchedEffect(cutIn.id) {
         alpha.animateTo(1f, tween(if (isEightCut) 80 else 120))
@@ -4264,6 +4265,7 @@ private fun RuleCutInOverlay(
         delay(
             when {
                 isEightCut -> 850
+                isPass -> 1_150
                 isEarlyShot -> 1_650
                 else -> 1_900
             }
@@ -4276,9 +4278,26 @@ private fun RuleCutInOverlay(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(110f)
-            .background(Color.Black.copy(alpha = 0.80f * alpha.value)),
+            .background(Color.Black.copy(alpha = if (isPass) 0.05f else 0.80f * alpha.value)),
         contentAlignment = Alignment.Center,
     ) {
+        if (isPass) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF2A090C).copy(alpha = 0.96f * alpha.value),
+                border = BorderStroke(1.dp, Color(0xFFE34C52).copy(alpha = 0.72f)),
+                shadowElevation = 12.dp,
+            ) {
+                Text(
+                    cutIn.playerName + "   PASS",
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp)
+                        .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+                    color = Color(0xFFFFB9BE),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Black,
+                )
+            }
+        } else {
         Canvas(Modifier.fillMaxSize()) {
             val accent = when {
                 isEightCut -> Color(0xFF72E5AC)
@@ -4345,6 +4364,7 @@ private fun RuleCutInOverlay(
                 color = Color.White.copy(alpha = 0.78f),
                 fontWeight = FontWeight.Bold,
             )
+        }
         }
     }
 }
