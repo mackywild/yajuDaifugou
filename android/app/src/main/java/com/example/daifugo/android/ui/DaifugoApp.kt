@@ -3127,6 +3127,9 @@ private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                 if (game.isLocalCpuGame && state.cpuActionHistory.isNotEmpty()) {
                     item { CpuActionHistoryCard(state.cpuActionHistory) }
                 }
+                if (!game.isLocalCpuGame && state.multiplayerEventHistory.isNotEmpty()) {
+                    item { CpuActionHistoryCard(state.multiplayerEventHistory) }
+                }
             }
 
             Surface(
@@ -4348,7 +4351,9 @@ private fun YajuCutInOverlay(
                 letterSpacing = 3.sp,
             )
             Text(
-                if (game?.gameMode == "MULTI_YAJU_CHALLENGE") "全員野獣" else "野獣上がり確定",
+                if (cutIn.fromSevenTransfer) "7渡しで野獣確定！"
+                else if (game?.gameMode == "MULTI_YAJU_CHALLENGE") "全員野獣"
+                else "野獣上がり確定",
                 color = Color.White,
                 fontSize = 38.sp,
                 fontWeight = FontWeight.Black,
