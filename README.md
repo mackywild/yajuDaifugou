@@ -292,3 +292,16 @@ npm run build:3d
 - 依存関係を更新するときは `package.json` のバージョンを変更し、生成物・ロックファイル・Web自動テスト結果を合わせてレビューしてください。
 
 旧 `js/vendor/three.core.js` / `three.module.js` は削除済みです。MITライセンス全文は `js/vendor/THREE_LICENSE.txt` に保持し、配信用バンドルにもライセンス表示を含めています。
+
+## Web画面ファイル構成（リファクタリング③）
+
+PCブラウザ版はSpring Bootが静的ファイルをそのまま配信します。メイン画面に新たなフロントエンドビルド工程は不要です。
+
+- `src/main/resources/static/index.html`：HTML構造、CSSとJavaScriptの読み込み順を管理
+- `src/main/resources/static/styles/game.css`：ゲーム・共通画面のスタイル
+- `src/main/resources/static/styles/rule-theater.css`：3Dルールマニュアル専用のスタイル
+- `src/main/resources/static/js/game.js`：従来の画面制御・グローバル関数（通常のclassic script）
+- `src/main/resources/static/rule-theater-scenarios.js`、`rule-theater-timeline.js`、`rule-theater-ui.js`：ルールマニュアル関連
+- `src/main/resources/static/js/rule-theater-3d.bundle.js`：Viteビルド済みのThree.jsモジュール
+
+インラインのイベントハンドラとの互換性のため、`js/game.js` は `type="module"` に変更しないでください。分割後のソースを検証する既存テストは `tests/web-source.cjs` 経由で参照し、実ページが外部アセットを正しい順序で読み込むことは専用テストで確認しています。
