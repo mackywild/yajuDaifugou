@@ -1766,6 +1766,7 @@ async function restoreOrMenu(){
 }
 
 function showMenu(){
+  if(RuleTheater.isOpen())RuleTheater.close();
   byId('soloResumePanel').classList.toggle('hidden',!localStorage.getItem(SOLO_SAVE_KEY));
   resetSpectatorView();
   cancelCpuSequence();
@@ -2777,6 +2778,7 @@ const RuleTheater=(function(){
     {id:'yaju',label:'♛ 野獣ルール',rule:'yajuRule',cards:[card('HEART','EIGHT'),card('SPADE','TEN')],after:[card('HEART','EIGHT'),card('SPADE','TEN')],impact:'野獣確定!',summary:'手札に8と10が1枚ずつ揃う',detail:'8と10を両方持つと野獣対象になる。最終局面では8を全部出し、その後10を全部出すことで野獣上がり。右側は配牌例（場札ではない）。',context:'右側：成立時の手札'}
   ];
   let items=[],index=0,timers=[],playing=false,previousFocus=null;
+  let engine=null,engineLoading=null;
   const el=id=>document.getElementById(id);
   const schedule=(fn,ms)=>{timers.push(setTimeout(fn,ms));};
   const clear=()=>{timers.forEach(clearTimeout);timers=[];};
@@ -2798,6 +2800,15 @@ const RuleTheater=(function(){
     clear();
     if(!playing || !items.length)return;
     const item=items[index],before=el('ruleTheaterBefore'),after=el('ruleTheaterAfter');
+    if(engine){
+      const impact=el('ruleTheaterImpact');
+      impact.classList.remove('revealed');
+      impact.textContent=item.impact;
+      el('ruleTheaterResult').textContent=item.context||'発動条件 → 結果';
+      engine.setRule(item);
+      schedule(()=>{impact.classList.add('revealed');},1550);
+      return;
+    }
     const impact=el('ruleTheaterImpact'),burst=el('ruleTheaterBurst'),sparks=el('ruleTheaterSparks');
     before.classList.remove('playing');after.classList.remove('revealed');impact.classList.remove('revealed');
     burst.classList.remove('active');sparks.replaceChildren();
@@ -2842,11 +2853,34 @@ const RuleTheater=(function(){
     playing=true;
     el('ruleTheater').classList.remove('hidden');
     select(0);
+    loadThreeEngine();
     el('ruleTheater').querySelector('.rule-theater-head button').focus();
+  }
+  function loadThreeEngine(){
+    if(engine||engineLoading)return;
+    engineLoading=import('/js/rule-theater-3d.js')
+      .then(function(module){
+        if(!playing)return;
+        engine=module.createRuleTheater3D(el('ruleTheaterScene'));
+        clear();
+        restart();
+      })
+      .catch(function(error){
+        // WebGL 非対応や CDN 障害時にも、既存の CSS 演出で使えるようにする。
+        if(engine){engine.destroy();engine=null;}
+        if(playing){
+          console.warn('Three.js 3D manual unavailable; CSS fallback active',error);
+          toast('3D描画を利用できないため、軽量版のマニュアルを表示します');
+          restart();
+        }
+      })
+      .finally(function(){engineLoading=null;});
   }
   function close(){
     if(!playing)return;
-    playing=false;clear();el('ruleTheater').classList.add('hidden');
+    playing=false;clear();
+    if(engine){engine.destroy();engine=null;}
+    el('ruleTheater').classList.add('hidden');
     previousFocus?.focus?.();
   }
   return {open,close,next:()=>{if(playing)select(index+1);},replay:()=>{if(playing)restart();},isOpen:()=>playing};
