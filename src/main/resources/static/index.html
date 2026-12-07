@@ -1251,6 +1251,7 @@ async function establishFirebaseSession(user){
     cloudResultSavedRoomId=null;
     cloudSavedMatchIds.clear();
     cloudResultInFlight=null;
+    bgmVolumePending=null;
     renderedMatchId=null;
   }
   csrfToken='';
@@ -1708,8 +1709,12 @@ function saveBgmVolume(value){
     bgmVolumePending=null;
     return;
   }
+  // 保存処理の待機中にGoogleアカウントが切り替わっても、別ユーザーには書き込まない。
+  const targetUid=firebase.auth().currentUser?.uid;
   // 同時更新で古い音量が上書きしないよう、保存要求を直列化する。
   bgmVolumeSaveRequest=bgmVolumeSaveRequest.catch(function(){}).then(async function(){
+    if(!targetUid || firebase.auth().currentUser?.uid!==targetUid ||
+       sessionStorage.getItem('yaju.pc.firebaseUid')!==targetUid)return;
     try{
       await cloudUpdate('/settings/volume','PATCH',{volume:volume});
       // 操作が続いている間は最後に選んだ値を優先する。
