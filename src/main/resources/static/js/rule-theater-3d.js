@@ -123,7 +123,6 @@ export function createRuleTheater3D(host, onPhase) {
     impactLight.position.set(0,2,0);active.add(impactLight);
     if(onPhase)onPhase(item.mode==='yaju'?'手札に8と10が揃う':'最短の手札から実演開始');
   }
-  function replay(){if(rule)setRule(rule);}
   function size(){
     const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
     renderer.setSize(w,h,false);
@@ -221,5 +220,5 @@ export function createRuleTheater3D(host, onPhase) {
     renderer.dispose();
     renderer.domElement.remove();host.classList.remove('three-active');
   }
-  return {setRule,replay,destroy};
+  return {setRule,destroy};
 }
