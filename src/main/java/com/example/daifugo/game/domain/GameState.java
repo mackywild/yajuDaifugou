@@ -9,7 +9,8 @@ import com.example.daifugo.game.config.GameLimits;
 /**
  * ゲームの状態を持つ
  */
-public class GameState {
+public class GameState implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
     private final List<Player> players;
 
     private int currentPlayerIndex;
