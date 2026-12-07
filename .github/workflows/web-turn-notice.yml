@@ -5,6 +5,11 @@ on:
     branches: [deskDevlop]
     paths:
       - 'src/main/resources/static/index.html'
+      - 'src/main/resources/static/rule-theater-scenarios.js'
+      - 'src/main/resources/static/rule-theater-ui.js'
+      - 'src/main/resources/static/js/rule-theater-3d.js'
+      - 'src/main/resources/static/js/vendor/**'
+      - 'tests/rule-theater.test.cjs'
       - 'src/main/resources/static/turn-notice.js'
       - 'tests/turn-notice.test.cjs'
       - 'tests/spectator-mode.test.cjs'
@@ -22,6 +27,11 @@ on:
   pull_request:
     paths:
       - 'src/main/resources/static/index.html'
+      - 'src/main/resources/static/rule-theater-scenarios.js'
+      - 'src/main/resources/static/rule-theater-ui.js'
+      - 'src/main/resources/static/js/rule-theater-3d.js'
+      - 'src/main/resources/static/js/vendor/**'
+      - 'tests/rule-theater.test.cjs'
       - 'src/main/resources/static/turn-notice.js'
       - 'tests/turn-notice.test.cjs'
       - 'tests/spectator-mode.test.cjs'
@@ -53,7 +63,7 @@ jobs:
         with:
           node-version: '22'
       - name: Test turn notification
-        run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs tests/mobile-play-log.test.cjs tests/multiplayer-rematch.test.cjs tests/multiplayer-rules.test.cjs tests/bgm-volume.test.cjs tests/jack-back-overlay.test.cjs tests/invite-deeplink.test.cjs tests/seven-transfer-yaju.test.cjs tests/turn-order.test.cjs tests/multiplayer-pass-popup.test.cjs tests/solo-suspend.test.cjs
+        run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs tests/mobile-play-log.test.cjs tests/multiplayer-rematch.test.cjs tests/multiplayer-rules.test.cjs tests/bgm-volume.test.cjs tests/jack-back-overlay.test.cjs tests/invite-deeplink.test.cjs tests/seven-transfer-yaju.test.cjs tests/turn-order.test.cjs tests/multiplayer-pass-popup.test.cjs tests/solo-suspend.test.cjs tests/rule-theater.test.cjs
       - name: Validate inline Web JavaScript syntax
         run: |
           node - <<'NODE'
@@ -63,4 +73,8 @@ jobs:
           if (!inline) throw new Error('Inline game JavaScript not found');
           new Function(inline[1]);
           new Function(fs.readFileSync('src/main/resources/static/turn-notice.js','utf8'));
+          new Function(fs.readFileSync('src/main/resources/static/rule-theater-scenarios.js','utf8'));
+          new Function(fs.readFileSync('src/main/resources/static/rule-theater-ui.js','utf8'));
           NODE
+      - name: Validate Three.js module syntax
+        run: node --input-type=module --check < src/main/resources/static/js/rule-theater-3d.js
