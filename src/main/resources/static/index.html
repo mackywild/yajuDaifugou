@@ -2601,7 +2601,7 @@ function processEvents(events){
   unseen.forEach(function(e){
     if(e.type==='YAJU_SEVEN_TRANSFER'){
       cutinQueue.push({
-        kind:'yaju',title:'YAJU CHANCE',main:'野獣確定',
+        kind:'yaju',title:'',main:'野獣確定',simple:true,
         playerIds:[e.playerId],players:[e.playerName],duration:2600
       });
       playLog.unshift(e.playerName+'：野獣確定');
@@ -2643,9 +2643,10 @@ function showNextCutin(){
   const overlay=byId('cutin');
   overlay.className='cutin '+(item.kind||'yaju');
   byId('cutinTitle').textContent=item.title;
+  byId('cutinTitle').classList.toggle('hidden',!!item.simple);
   byId('cutinMain').textContent=item.main;
   byId('cutinPlayer').textContent=item.kind==='yaju'?'':(item.players&&item.players[0]||'');
-  byId('cutinRoute').classList.toggle('hidden',item.kind!=='yaju');
+  byId('cutinRoute').classList.toggle('hidden',item.kind!=='yaju'||!!item.simple);
 
   const players=byId('cutinPlayers');
   players.innerHTML='';
