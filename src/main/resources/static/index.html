@@ -2601,10 +2601,10 @@ function processEvents(events){
   unseen.forEach(function(e){
     if(e.type==='YAJU_SEVEN_TRANSFER'){
       cutinQueue.push({
-        kind:'yaju',title:'YAJU CHANCE',main:'7渡しで野獣確定！',
+        kind:'yaju',title:'YAJU CHANCE',main:'野獣確定',
         playerIds:[e.playerId],players:[e.playerName],duration:2600
       });
-      playLog.unshift(e.playerName+'：7渡しで8と10がそろい、野獣対象に確定！');
+      playLog.unshift(e.playerName+'：野獣確定');
       playLog.splice(8);
     }
     if(e.type==='EIGHT_CUT'){
