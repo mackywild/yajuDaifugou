@@ -185,11 +185,11 @@ test('CSS Yaju fallback first activates, then submits eight, then ten',()=>{
 test('CSS fallback motion classes have unique keyframes and respect reduced-motion',()=>{
   for(const cls of ['rule-theater-to-field','rule-theater-to-recipient',
     'rule-theater-yaju-eight','rule-theater-yaju-ten']){
-    assert.match(html,new RegExp('\\\\.'+cls+'\\\\{'));
+    assert.ok(html.includes('.rule-theater-card.'+cls+'{'),cls+' CSS selector missing');
   }
   for(const name of ['ruleTheaterToField','ruleTheaterToRecipient',
     'ruleTheaterYajuEight','ruleTheaterYajuTen']){
-    assert.match(html,new RegExp('@keyframes '+name+'\\\\{'));
+    assert.ok(html.includes('@keyframes '+name+'{'),name+' animation missing');
   }
-  assert.match(html,/@media\\(prefers-reduced-motion:reduce\\)/);
+  assert.ok(html.includes('@media(prefers-reduced-motion:reduce)'));
 });
