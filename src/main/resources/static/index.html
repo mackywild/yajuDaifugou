@@ -668,6 +668,15 @@
         </article>
       </div>
 
+      <div id="soloResumePanel" class="panel p24 hidden" style="margin-top:16px;border-color:rgba(216,184,90,.6)">
+        <div class="eyebrow">SAVED GAME</div>
+        <h3 style="margin:8px 0">中断したCPU戦があります</h3>
+        <p class="mini">手札・順番・特殊ルールを保存しています。続きから再開できます。</p>
+        <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn gold" onclick="resumeSoloGame()">続きから再開 ▶</button>
+          <button class="btn dark" onclick="discardSoloGame()">保存データを削除</button>
+        </div>
+      </div>
       <div class="floor-head"><div><h3>CASINO FLOOR</h3><span>REWARDS & COLLECTION</span></div></div>
       <div class="floor-grid">
         <button class="floor-tile" onclick="openMission()"><span class="floor-symbol">✓</span><span class="floor-label">MISSION</span><span id="missionBadge" class="notify-badge hidden"></span></button>
@@ -883,6 +892,7 @@
           <div id="turnBanner" class="turn-banner">WAITING...</div>
           <div id="rulePills" class="rules"></div>
           <div id="transferNotice" class="form-section hidden" style="margin-top:12px"></div>
+          <button id="soloSuspendButton" class="btn dark wide hidden" style="margin-top:10px" onclick="suspendSoloGame()">保存してメニューへ戻る</button>
           <details class="game-bgm-controls" id="gameBgmControls">
             <summary>♫ BGM設定 <span id="gameBgmSummaryValue">55%</span></summary>
             <div class="setting-row">
@@ -985,6 +995,8 @@ let roomId = localStorage.getItem('yaju.pc.roomId') || '';
 let playerName = localStorage.getItem('yaju.pc.playerName') || progress.displayName || '';
 let selected = new Set();
 let currentState = null;
+const SOLO_SAVE_KEY='yaju.pc.soloSaveToken.v1';
+let soloCheckpointPending=null;
 let inviteJoinInFlight = false;
 let inviteStatusMessage = '';
 let socket = null;
@@ -1517,6 +1529,7 @@ async function restoreOrMenu(){
 }
 
 function showMenu(){
+  byId('soloResumePanel').classList.toggle('hidden',!localStorage.getItem(SOLO_SAVE_KEY));
   resetSpectatorView();
   cancelCpuSequence();
   closeRealtime();
@@ -1847,6 +1860,14 @@ function setupBody(){
 
 async function startConfiguredGame(){
   try{
+    const savedToken=localStorage.getItem(SOLO_SAVE_KEY);
+    if(savedToken){
+      if(!confirm('中断中のCPU戦があります。新しく始めると保存データが消えます。続けますか？'))return;
+      await api('/api/rooms/solo/discard',{
+        method:'POST',body:JSON.stringify({token:savedToken})
+      });
+      localStorage.removeItem(SOLO_SAVE_KEY);
+    }
     cancelCpuSequence();
     cutinQueue.length=0;
     playLog.length=0;
@@ -2063,7 +2084,9 @@ async function shuffleRoomOrder(){
 async function startRoomGame(){
   try{
     const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/start',{method:'POST'});
-    currentState=state;render(state);
+    currentState=state;
+    if(isCpuGame(state))await ensureSoloCheckpoint();
+    render(state);
     connectSocket();
   }catch(e){toast(e.message,true);}
 }
@@ -2113,6 +2136,67 @@ async function prepareRematch(){
   }finally{
     button.disabled=false;
   }
+}
+
+async function ensureSoloCheckpoint(){
+  if(soloCheckpointPending)return soloCheckpointPending;
+  soloCheckpointPending=(async function(){
+    const saved=await api('/api/rooms/solo/checkpoint',{method:'POST'});
+    if(!saved || !/^[a-f0-9]{64}$/.test(saved.token))throw new Error('保存トークンが不正です');
+    localStorage.setItem(SOLO_SAVE_KEY,saved.token);
+    return saved.token;
+  })();
+  try{return await soloCheckpointPending;}
+  finally{soloCheckpointPending=null;}
+}
+
+async function suspendSoloGame(){
+  if(!currentState || !isCpuGame(currentState) || currentState.finished)return;
+  // 進行中のCPU手を最後まで保存するためにサーバー側で直列化する。
+  cancelCpuSequence();
+  try{
+    const saved=await api('/api/rooms/solo/suspend',{method:'POST'});
+    if(!saved || !/^[a-f0-9]{64}$/.test(saved.token))throw new Error('保存トークンが不正です');
+    localStorage.setItem(SOLO_SAVE_KEY,saved.token);
+    roomId='';
+    localStorage.removeItem('yaju.pc.roomId');
+    showMenu();
+    toast('CPU戦を中断保存しました');
+  }catch(error){
+    toast('中断保存に失敗：'+error.message,true);
+    if(currentState && isCpuGame(currentState))maybeStartCpuSequence();
+  }
+}
+
+async function resumeSoloGame(){
+  const token=localStorage.getItem(SOLO_SAVE_KEY);
+  if(!token)return;
+  const button=byId('soloResumePanel').querySelector('button');
+  button.disabled=true;
+  try{
+    const state=await api('/api/rooms/solo/resume',{
+      method:'POST',body:JSON.stringify({token:token})
+    });
+    bindRoom(state.roomId);
+    currentState=state;
+    selected.clear();
+    render(state);
+    connectSocket();
+  }catch(error){
+    toast('CPU戦の再開に失敗：'+error.message,true);
+    showMenu();
+  }finally{button.disabled=false;}
+}
+
+async function discardSoloGame(){
+  const token=localStorage.getItem(SOLO_SAVE_KEY);
+  if(!token || !confirm('中断したCPU戦を削除しますか？この操作は元に戻せません。'))return;
+  try{
+    await api('/api/rooms/solo/discard',{method:'POST',body:JSON.stringify({token:token})});
+    localStorage.removeItem(SOLO_SAVE_KEY);
+    byId('soloResumePanel').classList.add('hidden');
+    toast('保存データを削除しました');
+  }catch(error){toast('削除に失敗：'+error.message,true);}
 }
 
 async function leaveRoom(){
@@ -2325,6 +2409,7 @@ function renderTurnOrder(state){
 
 function renderGame(state){
   showOnly('gameScreen');
+  byId('soloSuspendButton').classList.toggle('hidden',!isCpuGame(state));
   const self=state.players.find(function(p){return p.self;});
   const spectator=!!self && !!self.rank && !state.finished;
   const opponents=state.players.filter(function(p){return !p.self;});
@@ -2511,6 +2596,7 @@ function renderResult(state){
   cpuSequenceRunning=false;
   hideCpuOverlay();
   const earned=recordMatchProgress(state);
+  if(isCpuGame(state))localStorage.removeItem(SOLO_SAVE_KEY);
   showOnly('resultScreen');
   const ranking=state.players.slice().sort(function(a,b){return (a.rank||999)-(b.rank||999);});
   const self=ranking.find(function(p){return p.self;});
