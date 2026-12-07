@@ -2226,6 +2226,7 @@ async function passTurn(options){
 
 /** 合法手がないときのみ、同じ手番に対して一度だけパスを予約する。 */
 function scheduleAutoPass(state){
+  if(autoPassPending)return;
   clearTimeout(autoPassTimer);
   autoPassTimer=null;
   const self=state.players.find(function(p){return p.self;});
@@ -2247,7 +2248,13 @@ function scheduleAutoPass(state){
   autoPassTimer=setTimeout(function(){
     autoPassPending=false;
     autoPassTimer=null;
-    if(currentState!==state || !autoPassEnabled || !roomId)return;
+    const latest=currentState;
+    const latestSelf=latest && latest.players.find(function(p){return p.self;});
+    if(!autoPassEnabled || !latest || !latestSelf || latest.finished || !latest.started
+      || latestSelf.rank || latest.currentPlayerId!==latestSelf.playerId
+      || (latest.sevenTransfer||{}).pending || !latest.field || !latest.field.cards.length
+      || !Array.isArray(latest.legalMoves) || latest.legalMoves.length!==0
+      || roomId!==key.split('|')[0] || (latest.matchId||'')!==key.split('|')[1])return;
     autoPassAttemptKey=key;
     passTurn({auto:true});
   },450);
