@@ -392,6 +392,18 @@ private struct GameView: View {
                     VStack(spacing: 14) {
                         OpponentsView(game: game)
                         TableView(game: game)
+                        if !viewModel.multiplayerEventHistory.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("PLAY LOG").font(.caption.bold()).foregroundStyle(casinoGold)
+                                ForEach(Array(viewModel.multiplayerEventHistory.prefix(6).enumerated()),
+                                        id: \.offset) { _, entry in
+                                    Text(entry).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.black.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
                         if game.isMySevenTransfer {
                             Text("7渡し：\(game.sevenTransferTarget?.playerName ?? "隣")へ \(game.sevenTransfer.cardCount)枚選択")
                                 .font(.headline).foregroundStyle(casinoGold)
@@ -617,11 +629,14 @@ private struct RuleCutInOverlay: View {
         ZStack {
             Color.black.opacity(0.82).ignoresSafeArea()
             VStack(spacing: 12) {
-                Text(cutIn.kind == .earlyShot ? "早漏" : "J BACK")
+                Text(cutIn.kind == .yajuSevenTransfer ? "YAJU CHANCE"
+                     : cutIn.kind == .earlyShot ? "早漏" : "J BACK")
                     .font(.headline)
                     .fontWeight(.black)
-                    .foregroundStyle(cutIn.kind == .earlyShot ? Color.red : Color.purple)
-                Text(cutIn.kind == .earlyShot ? "早すぎるッ！" : "バック気持ちいい")
+                    .foregroundStyle(cutIn.kind == .yajuSevenTransfer ? casinoGold
+                        : cutIn.kind == .earlyShot ? Color.red : Color.purple)
+                Text(cutIn.kind == .yajuSevenTransfer ? "7渡しで野獣確定！"
+                     : cutIn.kind == .earlyShot ? "早すぎるッ！" : "バック気持ちいい")
                     .font(.system(size: 40, weight: .black))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
