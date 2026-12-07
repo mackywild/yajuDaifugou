@@ -17,6 +17,7 @@ on:
       - 'tests/seven-transfer-yaju.test.cjs'
       - 'tests/turn-order.test.cjs'
       - 'tests/multiplayer-pass-popup.test.cjs'
+      - 'tests/solo-suspend.test.cjs'
       - '.github/workflows/web-turn-notice.yml'
   pull_request:
     paths:
@@ -33,6 +34,7 @@ on:
       - 'tests/seven-transfer-yaju.test.cjs'
       - 'tests/turn-order.test.cjs'
       - 'tests/multiplayer-pass-popup.test.cjs'
+      - 'tests/solo-suspend.test.cjs'
       - '.github/workflows/web-turn-notice.yml'
   workflow_dispatch:
 
@@ -51,7 +53,7 @@ jobs:
         with:
           node-version: '22'
       - name: Test turn notification
-        run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs tests/mobile-play-log.test.cjs tests/multiplayer-rematch.test.cjs tests/multiplayer-rules.test.cjs tests/bgm-volume.test.cjs tests/jack-back-overlay.test.cjs tests/invite-deeplink.test.cjs tests/seven-transfer-yaju.test.cjs tests/turn-order.test.cjs tests/multiplayer-pass-popup.test.cjs
+        run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs tests/mobile-play-log.test.cjs tests/multiplayer-rematch.test.cjs tests/multiplayer-rules.test.cjs tests/bgm-volume.test.cjs tests/jack-back-overlay.test.cjs tests/invite-deeplink.test.cjs tests/seven-transfer-yaju.test.cjs tests/turn-order.test.cjs tests/multiplayer-pass-popup.test.cjs tests/solo-suspend.test.cjs
       - name: Validate inline Web JavaScript syntax
         run: |
           node - <<'NODE'
