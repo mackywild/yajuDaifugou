@@ -14,6 +14,13 @@ import com.example.daifugo.android.progression.DailyMissionRules
 import com.example.daifugo.android.progression.PlayerProgress
 import com.example.daifugo.android.progression.PlayerProgressRepository
 import com.example.daifugo.game.config.GameLimits
+import com.example.daifugo.game.save.SoloGameSnapshot
+import java.io.File
+import java.io.FileOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -114,6 +121,7 @@ data class DaifugoUiState(
     val bgmVolume: Int = 55,
     val roomId: String? = null,
     val gameState: GameStateDto? = null,
+    val hasSavedSolo: Boolean = false,
     val selectedCardIndices: Set<Int> = emptySet(),
     val loading: Boolean = false,
     val socketConnected: Boolean = false,
@@ -137,6 +145,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     private val preferences = application.getSharedPreferences("daifugo", 0)
     private val progressRepository = PlayerProgressRepository(application)
     private val initialProgress = progressRepository.load()
+    private val localSaveFile = File(application.filesDir, "solo-game.save")
 
     private val _uiState = MutableStateFlow(
         DaifugoUiState(
@@ -145,6 +154,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
             serverUrl = DEFAULT_PUBLIC_SERVER_URL,
             playerName = if (initialProgress.profileConfigured) initialProgress.displayName else "",
             progress = initialProgress,
+            hasSavedSolo = localSaveFile.isFile,
             bgmEnabled = preferences.getBoolean("bgm_enabled", true),
             bgmVolume = preferences.getInt("bgm_volume", 55).coerceIn(0, 100),
         )
@@ -441,6 +451,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startCpuGame() = launchAction {
+        require(!localSaveFile.exists()) { "中断中のCPU戦があります。再開するか削除してください" }
         val state = _uiState.value
         val playerName = validatedPlayerName()
         val rules = RuleSettingsDto(
@@ -471,6 +482,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startYajuChallenge() = launchAction {
+        require(!localSaveFile.exists()) { "中断中のCPU戦があります。再開するか削除してください" }
         val state = _uiState.value
         val playerName = validatedPlayerName()
         val rules = RuleSettingsDto(
@@ -630,6 +642,8 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         if (game?.isLocalCpuGame == true) {
             cpuTurnJob?.cancel()
             cpuTurnJob = null
+            if (!game.finished) persistLocalCpu()
+            else clearSavedSolo()
             localCpu.close()
         } else {
             api.leave(requireRoomId())
@@ -649,9 +663,58 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                 cpuActionHistory = emptyList(),
                 yajuCutIn = null,
                 ruleCutIns = emptyList(),
-                infoMessage = if (game?.isLocalCpuGame == true) "CPU戦を終了しました" else "部屋から退出しました",
+                hasSavedSolo = localSaveFile.isFile,
+                infoMessage = if (game?.isLocalCpuGame == true) "CPU戦を中断保存しました" else "部屋から退出しました",
             )
         }
+    }
+
+    /** 中断セーブは必ず新しいファイルへ書いてからアトミック置換する。 */
+    private fun persistLocalCpu() {
+        val save = localCpu.saveCheckpoint()
+        val temp = File(localSaveFile.parentFile, "solo-game.save.tmp")
+        try {
+            FileOutputStream(temp).use { file ->
+                ObjectOutputStream(file).use { stream ->
+                    stream.writeObject(save)
+                    stream.flush()
+                    file.fd.sync()
+                }
+            }
+            try {
+                Files.move(temp.toPath(), localSaveFile.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), localSaveFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING)
+            }
+            update { copy(hasSavedSolo = true) }
+        } finally { temp.delete() }
+    }
+
+    private fun clearSavedSolo() {
+        localSaveFile.delete()
+        update { copy(hasSavedSolo = false) }
+    }
+
+    fun discardSavedSolo() {
+        if (_uiState.value.screen == DaifugoScreen.GAME) return
+        clearSavedSolo()
+    }
+
+    fun resumeSavedSolo() = launchAction {
+        require(localSaveFile.isFile) { "保存されたCPU戦がありません" }
+        val snapshot = ObjectInputStream(localSaveFile.inputStream()).use { it.readObject() }
+        require(snapshot is SoloGameSnapshot) { "保存データが不正です" }
+        cpuTurnJob?.cancel()
+        cpuTurnJob = null
+        lastHandledEventId = 0L
+        stopRoomRealtime()
+        val restored = localCpu.restoreCheckpoint(snapshot)
+        update { copy(cpuActionHistory = emptyList(), cpuTurnAnimation = null,
+            cpuTurnInProgress = false, yajuCutIn = null, ruleCutIns = emptyList()) }
+        applyGameState(restored)
+        startCpuTurnSequence()
     }
 
     /**
@@ -858,6 +921,10 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun applyGameState(newState: GameStateDto) {
+        if (newState.isLocalCpuGame) {
+            if (newState.finished) clearSavedSolo()
+            else persistLocalCpu()
+        }
         // 新しい試合では共有イベント採番が1から始まるため旧IDを引き継がない。
         val previousMatchId = _uiState.value.gameState?.matchId
         if (previousMatchId != newState.matchId) {
