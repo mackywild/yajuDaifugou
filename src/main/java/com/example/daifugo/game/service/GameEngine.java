@@ -350,7 +350,7 @@ public class GameEngine {
 
         /* 7渡しで8と10が揃った受け手にも野獣ルールを適用する。 */
         if (ruleSettings.yajuRule()) {
-            yajuRuleService.activateIfEligible(state, target);
+            yajuRuleService.activateIfEligible(state, target, true);
         }
 
         boolean clearFieldAfterTransfer = pending.clearFieldAfterTransfer();
