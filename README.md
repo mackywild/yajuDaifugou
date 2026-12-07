@@ -270,3 +270,25 @@ CPU側からテーブル中央へカード移動
 - 全ゲーム/CPUテストソース: Java 21型・構文チェック PASS
 
 この実行環境ではGradle distributionを外部取得できないため、最終 `./gradlew test` / Android APK / Xcode buildはGitHub Actionsまたはローカル開発環境で実行してください。
+
+## 3Dルールマニュアルのビルド（PC Webのみ）
+
+3Dルールマニュアルは Three.js `0.180.0` を npm で固定し、Vite `6.4.6` で **ブラウザ配信用の単一ESモジュール**にバンドルします。通常のSpring Bootサーバー起動やAndroid/iOSのビルドにNode.jsは不要です。
+
+```bash
+# Node.js 22（または20.19以降）を推奨
+npm ci
+npm run build:3d
+# Javaサーバーは従来どおり
+./gradlew bootRun
+```
+
+- 編集するソース: `src/main/resources/static/js/rule-theater-3d.js`
+- バンドル定義: `vite.rule-theater.config.mjs`
+- ブラウザが読む生成物: `src/main/resources/static/js/rule-theater-3d.bundle.js`
+- `package-lock.json` と生成物は **Git管理対象**。デプロイ先のJavaサーバーではnpmを実行しません。
+- `refDev` へのThree.jsソース変更時は `.github/workflows/build-rule-theater.yml` が自動で再ビルドし、ロックファイルと配信用JSをコミットします。
+- WebGL非対応やJSの読み込み失敗時はCSSフォールバックが継続動作します。
+- 依存関係を更新するときは `package.json` のバージョンを変更し、生成物・ロックファイル・Web自動テスト結果を合わせてレビューしてください。
+
+**注意:** 元の巨大な `js/vendor/three.*.js` はバンドルへの置換完了後に削除します。サーバーが参照するのはビルド済みファイルだけです。
