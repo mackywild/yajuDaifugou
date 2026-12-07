@@ -156,30 +156,30 @@ test('CSS 7-transfer moves seven to field and gift card to recipient independent
   assert.ok(f.before.row.children[0].classList.contains('rule-theater-to-field'));
   assert.ok(!f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
   f.runTo(1200);
-  assert.deepEqual(f.after.row.children.map(c=>c.rank),['SEVEN']);
+  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['SEVEN']);
   assert.equal(f.label.textContent,'場：7♣');
   f.runTo(1650);
   assert.ok(f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
-  assert.deepEqual(f.after.row.children.map(c=>c.rank),['SEVEN']);
+  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['SEVEN']);
   assert.match(f.label.textContent,/次の未上がりプレイヤー/);
 });
 test('CSS Yaju fallback first activates, then submits eight, then ten',()=>{
   const f=fallbackFixture(),item=scenario('yaju');
   f.renderCards(f.before,item.cards);
   f.playFallbackYaju(item,f.before,f.after,f.impact,f.burst,f.sparks);
-  assert.deepEqual(f.before.row.children.map(c=>c.rank),['EIGHT','TEN']);
+  assert.deepEqual(Array.from(f.before.row.children,c=>c.rank),['EIGHT','TEN']);
   f.runTo(550);
   assert.equal(f.label.textContent,'野獣対象確定！');
-  assert.deepEqual(f.after.row.children,[]);
+  assert.equal(f.after.row.children.length,0);
   f.runTo(1800);
   assert.ok(f.before.row.children[0].classList.contains('rule-theater-yaju-eight'));
   assert.ok(!f.before.row.children[1].classList.contains('rule-theater-yaju-ten'));
   f.runTo(2650);
-  assert.deepEqual(f.after.row.children.map(c=>c.rank),['EIGHT']);
+  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['EIGHT']);
   f.runTo(3200);
   assert.ok(f.before.row.children[1].classList.contains('rule-theater-yaju-ten'));
   f.runTo(4050);
-  assert.deepEqual(f.after.row.children.map(c=>c.rank),['TEN']);
+  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['TEN']);
   assert.equal(f.label.textContent,'野獣上がり成功！');
 });
 test('CSS fallback motion classes have unique keyframes and respect reduced-motion',()=>{
