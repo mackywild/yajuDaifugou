@@ -329,6 +329,8 @@ final class DaifugoViewModel: ObservableObject {
         roomId = state.roomId
         roomIdInput = state.roomId
         selectedCardIndices.removeAll()
+        lastHandledEventId = state.events.map(\.id).max() ?? 0
+        gameState = state
         applyGameState(state)
         // CPU戦はプレイヤー操作後にREST状態を取得する。再開時も同期を維持。
         startRealtime(roomId: state.roomId)
