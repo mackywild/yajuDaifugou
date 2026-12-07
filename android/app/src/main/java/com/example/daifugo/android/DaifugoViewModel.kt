@@ -861,7 +861,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         val previousMatchId = _uiState.value.gameState?.matchId
         if (previousMatchId != newState.matchId) {
             lastHandledEventId = 0L
-            update { copy(yajuCutIn = null, ruleCutIns = emptyList()) }
+            update { copy(yajuCutIn = null, ruleCutIns = emptyList(), multiplayerEventHistory = emptyList()) }
         }
         processGameEvents(newState)
 
