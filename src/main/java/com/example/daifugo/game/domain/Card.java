@@ -5,7 +5,8 @@ import java.util.Objects;
 /**
  * カードクラス
  */
-public final class Card {
+public final class Card implements java.io.Serializable {
+    private static final long serialVersionUID = 1L;
     private final Mark suit;
     private final Rank rank;
 
