@@ -13,6 +13,7 @@ enum DaifugoScreen {
 }
 
 enum RuleCutInKind: Equatable {
+    case pass
     case yajuSevenTransfer
     case jackBack
     case earlyShot
@@ -401,6 +402,12 @@ final class DaifugoViewModel: ObservableObject {
                 multiplayerEventHistory = Array(multiplayerEventHistory.prefix(12))
             case "YAJU_SUCCESS":
                 audio.play(.yajuSuccess)
+            case "PASS":
+                multiplayerEventHistory.insert("\(event.playerName)：PASS", at: 0)
+                multiplayerEventHistory = Array(multiplayerEventHistory.prefix(12))
+                if !state.players.contains(where: { $0.playerId == event.playerId && $0.isSelf }) {
+                    ruleCutIns.append(RuleCutInNotice(id: event.id, kind: .pass, playerName: event.playerName))
+                }
             case "JACK_BACK":
                 ruleCutIns.append(RuleCutInNotice(id: event.id, kind: .jackBack, playerName: event.playerName))
             case "EARLY_SHOT":
