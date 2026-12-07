@@ -97,3 +97,99 @@ test('3D modal has visible overlay, keyboard navigation and CSS fallback',()=>{
   assert.match(ui,/function replayRuleTheater\(\)/);
   assert.match(ui,/CSS fallback active/);
 });
+
+/**
+ * 描画アニメーションの時系列を擬似DOMで検証する。
+ * Three.js が使えない場合も、カードの行先と場札の更新を保証する。
+ */
+function fallbackFixture(){
+  const pending=[];
+  function element(){
+    const classes=new Set();
+    return {
+      children:[],
+      textContent:'',
+      classList:{
+        add(value){classes.add(value);},
+        remove(value){classes.delete(value);},
+        contains(value){return classes.has(value);}
+      },
+      replaceChildren(){this.children=[];},
+      append(child){this.children.push(child);},
+      style:{setProperty(){}},
+      querySelector(selector){
+        if(selector==='.rule-theater-cards')return this.row;
+        if(selector==='.rule-theater-zone-label')return this.label;
+        return null;
+      }
+    };
+  }
+  const before=element(),after=element();
+  before.row=element();after.row=element();
+  after.label=element();
+  const label=element(),impact=element(),burst=element(),sparks=element();
+  const nodes={ruleTheaterResult:label};
+  const renderCards=(host,cards)=>{
+    host.row.children=cards.map(c=>{const n=element();n.rank=c.rank;return n;});
+  };
+  const a=ui.indexOf('  function showFallbackImpact(');
+  const z=ui.indexOf('  function restart(){',a);
+  assert.ok(a>=0&&z>a,'CSS fallback functions should be isolated and available');
+  const methods=new Function('renderCards','el','schedule','document',
+    ui.slice(a,z)+'\nreturn {playFallbackTransfer,playFallbackYaju};')(
+      renderCards,id=>nodes[id],(fn,ms)=>pending.push({fn,ms}),
+      {createElement(){const n=element();n.style={setProperty(){}};return n;}}
+    );
+  const runTo=(ms)=>{
+    for(let k=0;k<pending.length;k++){
+      const step=pending[k];
+      if(!step.ran && step.ms<=ms){step.ran=true;step.fn();}
+    }
+  };
+  return {before,after,impact,burst,sparks,label,renderCards,runTo,...methods};
+}
+test('CSS 7-transfer moves seven to field and gift card to recipient independently',()=>{
+  const f=fallbackFixture(),scenario=scenario('sevenTransfer');
+  f.renderCards(f.before,scenario.cards);
+  f.playFallbackTransfer(scenario,f.before,f.after,f.impact,f.burst,f.sparks);
+  f.runTo(280);
+  assert.ok(f.before.row.children[0].classList.contains('rule-theater-to-field'));
+  assert.ok(!f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
+  f.runTo(1200);
+  assert.deepEqual(f.after.row.children.map(c=>c.rank),['SEVEN']);
+  assert.equal(f.label.textContent,'場：7♣');
+  f.runTo(1650);
+  assert.ok(f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
+  assert.deepEqual(f.after.row.children.map(c=>c.rank),['SEVEN']);
+  assert.match(f.label.textContent,/次の未上がりプレイヤー/);
+});
+test('CSS Yaju fallback first activates, then submits eight, then ten',()=>{
+  const f=fallbackFixture(),scenario=scenario('yaju');
+  f.renderCards(f.before,scenario.cards);
+  f.playFallbackYaju(scenario,f.before,f.after,f.impact,f.burst,f.sparks);
+  assert.deepEqual(f.before.row.children.map(c=>c.rank),['EIGHT','TEN']);
+  f.runTo(550);
+  assert.equal(f.label.textContent,'野獣対象確定！');
+  assert.deepEqual(f.after.row.children,[]);
+  f.runTo(1800);
+  assert.ok(f.before.row.children[0].classList.contains('rule-theater-yaju-eight'));
+  assert.ok(!f.before.row.children[1].classList.contains('rule-theater-yaju-ten'));
+  f.runTo(2650);
+  assert.deepEqual(f.after.row.children.map(c=>c.rank),['EIGHT']);
+  f.runTo(3200);
+  assert.ok(f.before.row.children[1].classList.contains('rule-theater-yaju-ten'));
+  f.runTo(4050);
+  assert.deepEqual(f.after.row.children.map(c=>c.rank),['TEN']);
+  assert.equal(f.label.textContent,'野獣上がり成功！');
+});
+test('CSS fallback motion classes have unique keyframes and respect reduced-motion',()=>{
+  for(const cls of ['rule-theater-to-field','rule-theater-to-recipient',
+    'rule-theater-yaju-eight','rule-theater-yaju-ten']){
+    assert.match(html,new RegExp('\\\\.'+cls+'\\\\{'));
+  }
+  for(const name of ['ruleTheaterToField','ruleTheaterToRecipient',
+    'ruleTheaterYajuEight','ruleTheaterYajuTen']){
+    assert.match(html,new RegExp('@keyframes '+name+'\\\\{'));
+  }
+  assert.match(html,/@media\\(prefers-reduced-motion:reduce\\)/);
+});
