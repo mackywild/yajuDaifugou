@@ -198,3 +198,35 @@ test('CSS fallback motion classes remain available for the shared events',()=>{
   }
   assert.ok(html.includes('@media(prefers-reduced-motion:reduce)'));
 });
+
+test('3D impact particles can be reused across multiple events without allocation',()=>{
+  const start=three.indexOf('  function resetImpactParticles(){');
+  const end=three.indexOf('  function dispatch(event){',start);
+  assert.ok(start>=0 && end>start,'resetImpactParticles helper must exist');
+  assert.match(three.slice(end,three.indexOf('  function size(){',end)),/resetImpactParticles\(\)/);
+  const particles=Array.from({length:3},()=>({
+    mesh:{
+      position:{x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z;}},
+      material:{opacity:0},
+      visible:false
+    }
+  }));
+  const original=particles.map(p=>p.mesh);
+  const reset=new Function('particles',three.slice(start,end)+'\nreturn resetImpactParticles;')(particles);
+  for(let event=0;event<2;event++){
+    for(const p of particles){
+      p.mesh.material.opacity=0;
+      p.mesh.visible=false;
+      p.mesh.position.set(5,-10,3);
+    }
+    reset();
+    assert.equal(particles.length,3);
+    for(let i=0;i<particles.length;i++){
+      const p=particles[i];
+      assert.equal(p.mesh,original[i],'existing GPU objects must be reused');
+      assert.deepEqual([p.mesh.position.x,p.mesh.position.y,p.mesh.position.z],[0,0.6,0]);
+      assert.equal(p.mesh.material.opacity,1);
+      assert.equal(p.mesh.visible,true);
+    }
+  }
+});
