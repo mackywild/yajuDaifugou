@@ -291,4 +291,4 @@ npm run build:3d
 - WebGL非対応やJSの読み込み失敗時はCSSフォールバックが継続動作します。
 - 依存関係を更新するときは `package.json` のバージョンを変更し、生成物・ロックファイル・Web自動テスト結果を合わせてレビューしてください。
 
-**注意:** 元の巨大な `js/vendor/three.*.js` はバンドルへの置換完了後に削除します。サーバーが参照するのはビルド済みファイルだけです。
+旧 `js/vendor/three.core.js` / `three.module.js` は削除済みです。MITライセンス全文は `js/vendor/THREE_LICENSE.txt` に保持し、配信用バンドルにもライセンス表示を含めています。
