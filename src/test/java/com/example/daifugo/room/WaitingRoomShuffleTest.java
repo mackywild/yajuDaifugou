@@ -50,6 +50,8 @@ class WaitingRoomShuffleTest {
 
         service.startGame(room.getRoomId());
         assertEquals(order, room.getGameState().getPlayers().stream().map(Player::getId).toList());
+        assertEquals(order.get(0), room.getGameState().getCurrentPlayer().getId(),
+                "待機画面の先頭プレイヤーが初手になる");
         assertThrows(IllegalStateException.class,
                 () -> service.shufflePlayerOrder(room.getRoomId(), "host"));
         assertEquals(order, room.getPlayers().stream().map(Player::getId).toList());
@@ -71,6 +73,8 @@ class WaitingRoomShuffleTest {
         service.startGame(room.getRoomId());
         assertTrue(room.isStarted());
         assertEquals(order, room.getGameState().getPlayers().stream().map(Player::getId).toList());
+        assertEquals(order.get(0), room.getGameState().getCurrentPlayer().getId(),
+                "待機画面の先頭プレイヤーが初手になる");
     }
 
     @Test
@@ -83,6 +87,9 @@ class WaitingRoomShuffleTest {
         service.shufflePlayerOrder(challenge.room().getRoomId(), challenge.humanPlayer().getId());
         service.startYajuChallenge(challenge.room().getRoomId(), challenge.humanPlayer().getId());
         assertTrue(challenge.room().isStarted());
+        assertEquals(challenge.room().getPlayers().get(0).getId(),
+                challenge.room().getGameState().getCurrentPlayer().getId(),
+                "野獣チャレンジでも待機順先頭から開始する");
 
         assertTrue(cpu.createGameForAnimatedClient(
                 "LEGACY", 2, CpuDifficulty.EASY, GameRuleSettings.standard()).room().isStarted());
