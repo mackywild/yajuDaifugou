@@ -1,10 +1,12 @@
 package com.example.daifugo.web;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpSession;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.daifugo.game.config.GameRuleSettings;
+import com.example.daifugo.game.save.SoloCheckpointService;
+import com.example.daifugo.game.save.SoloGameSnapshot;
 import com.example.daifugo.game.cpu.CpuDifficulty;
 import com.example.daifugo.game.cpu.CpuGameService;
 import com.example.daifugo.game.domain.Card;
@@ -47,6 +51,8 @@ public class GameApiController {
     private final CpuGameService cpuGameService;
     private final GameWebSocketHandler webSocketHandler;
     private final GameStateResponseMapper responseMapper = new GameStateResponseMapper();
+    @Autowired
+    private SoloCheckpointService soloCheckpoints;
 
     public GameApiController(
             GameRoomService roomService,
@@ -187,6 +193,68 @@ public class GameApiController {
             return responseMapper.map(room, human.getId());
         }
     }
+
+    /**
+     * CPU戦の進行状態を保存する。再開トークンは本人端末にのみ保存させる。
+     * マルチでは使用できない。
+     */
+    @PostMapping("/solo/checkpoint")
+    public Map<String, String> checkpoint(HttpSession session) {
+        String roomId = (String) session.getAttribute(SESSION_ROOM_ID);
+        String humanId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.getRoom(roomId);
+        synchronized (room) {
+            String token = soloCheckpoints.save(room, humanId);
+            return Map.of("token", token);
+        }
+    }
+
+    /** ローカルに保存した再開トークンを使い、CPU戦を元の状態へ復元する。 */
+    @PostMapping("/solo/resume")
+    public GameStateResponse resumeSolo(@RequestBody SoloTokenRequest request, HttpSession session) {
+        if (request == null) throw new IllegalArgumentException("再開トークンがありません");
+        Object previousRoomId = session.getAttribute(SESSION_ROOM_ID);
+        if (previousRoomId instanceof String previous) {
+            GameRoom old;
+            try { old = roomService.getRoom(previous); }
+            catch (IllegalArgumentException ignored) { old = null; }
+            if (old != null && old.getGameMode() != GameMode.CPU
+                    && old.getGameMode() != GameMode.YAJU_CHALLENGE) {
+                throw new IllegalStateException("マルチプレイ中はCPU戦を再開できません");
+            }
+            clearRoomBinding(session);
+        }
+        SoloGameSnapshot snapshot = soloCheckpoints.load(request.token());
+        GameRoom room = roomService.restoreCpuRoom(snapshot);
+        bindSession(session, room.getRoomId(), snapshot.humanPlayerId());
+        synchronized (room) {
+            return responseMapper.map(room, snapshot.humanPlayerId());
+        }
+    }
+
+    /** 中断保存した上でルームから離脱し、メニューで新しいCPU戦を開始できるようにする。 */
+    @PostMapping("/solo/suspend")
+    public Map<String, String> suspendSolo(HttpSession session) {
+        String roomId = (String) session.getAttribute(SESSION_ROOM_ID);
+        String playerId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.getRoom(roomId);
+        synchronized (room) {
+            String token = soloCheckpoints.save(room, playerId);
+            clearRoomBinding(session);
+            roomService.removeRoom(roomId);
+            return Map.of("token", token);
+        }
+    }
+
+    /** 明示的な破棄のみ保存データを削除。マルチ操作とは独立させる。 */
+    @PostMapping("/solo/discard")
+    public void discardSolo(@RequestBody SoloTokenRequest request, HttpSession session) {
+        if (request == null) throw new IllegalArgumentException("保存データが指定されていません");
+        // トークンを知る本人だけが削除できる。パス推測対策は256bit乱数。
+        soloCheckpoints.delete(request.token());
+    }
+
+    public record SoloTokenRequest(String token) {}
 
     /**
      * 既存部屋へ参加し、セッションとプレイヤーを紐付ける。
@@ -348,6 +416,7 @@ public class GameApiController {
                 .toList();
 
         roomService.play(roomId, playerId, selectedCards);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse response;
         synchronized (room) {
@@ -382,6 +451,7 @@ public class GameApiController {
                 .toList();
 
         roomService.transferSeven(roomId, playerId, selectedCards);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse response;
         synchronized (room) {
@@ -404,6 +474,7 @@ public class GameApiController {
         ensureStarted(room);
 
         roomService.pass(roomId, playerId);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse response;
         synchronized (room) {
@@ -435,6 +506,7 @@ public class GameApiController {
         }
 
         CpuGameService.CpuTurnResult result = cpuGameService.executeNextCpuTurn(roomId);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse state;
         synchronized (room) {
