@@ -1,0 +1,57 @@
+name: Build Three.js Rule Theater
+
+on:
+  push:
+    branches: [refDev]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.rule-theater.config.mjs'
+      - 'src/main/resources/static/js/rule-theater-3d.js'
+      - '.github/workflows/build-rule-theater.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rule-theater-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/refDev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout refDev
+        uses: actions/checkout@v4
+        with:
+          ref: refDev
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate npm lockfile for pinned dependencies
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install pinned packages from lockfile
+        run: npm ci --no-audit --no-fund
+      - name: Build browser ES module
+        run: npm run build:3d
+      - name: Verify bundled runtime is self-contained
+        run: |
+          test -s src/main/resources/static/js/rule-theater-3d.bundle.js
+          node --input-type=module --check < src/main/resources/static/js/rule-theater-3d.bundle.js
+          if grep -q "from './vendor/three.module.js'" src/main/resources/static/js/rule-theater-3d.bundle.js; then
+            echo "Unexpected legacy vendor import"; exit 1
+          fi
+      - name: Commit lockfile and deployed bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json src/main/resources/static/js/rule-theater-3d.bundle.js
+          if ! git diff --cached --quiet; then
+            git commit -m "build: refresh locked dependencies and bundled Three.js theater [skip ci]"
+            git push origin HEAD:refDev
+          fi
