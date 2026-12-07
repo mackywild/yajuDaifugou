@@ -396,7 +396,7 @@ final class DaifugoViewModel: ObservableObject {
                     id: event.id, kind: .yajuSevenTransfer, playerName: event.playerName
                 ))
                 multiplayerEventHistory.insert(
-                    "\(event.playerName)：7渡しで8と10がそろい、野獣対象に確定！", at: 0
+                    "\(event.playerName)：野獣確定", at: 0
                 )
                 multiplayerEventHistory = Array(multiplayerEventHistory.prefix(12))
             case "YAJU_SUCCESS":
