@@ -91,8 +91,9 @@ test('Three.js is self-hosted and disposal paths remain present',()=>{
 test('3D modal has visible overlay, keyboard navigation and CSS fallback',()=>{
   assert.match(html,/script src="\/rule-theater-scenarios\.js"/);
   assert.match(html,/id="ruleTheater"/);
-  assert.match(html,/function loadThreeEngine\(\)/);
+  assert.match(html,/script src="\/rule-theater-ui\.js"/);
+  assert.match(ui,/function loadThreeEngine\(\)/);
   assert.match(html,/rule-theater-scene\.three-active \.rule-theater-grid\{z-index:4/);
-  assert.match(html,/function replayRuleTheater\(\)/);
+  assert.match(ui,/function replayRuleTheater\(\)/);
   assert.match(ui,/CSS fallback active/);
 });
