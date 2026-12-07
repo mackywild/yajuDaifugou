@@ -2,10 +2,11 @@ name: Web Turn Notice Test
 
 on:
   push:
-    branches: [deskDevlop]
+    branches: [deskDevlop, refDev]
     paths:
       - 'src/main/resources/static/index.html'
       - 'src/main/resources/static/rule-theater-scenarios.js'
+      - 'src/main/resources/static/rule-theater-timeline.js'
       - 'src/main/resources/static/rule-theater-ui.js'
       - 'src/main/resources/static/js/rule-theater-3d.js'
       - 'src/main/resources/static/js/vendor/**'
@@ -28,6 +29,7 @@ on:
     paths:
       - 'src/main/resources/static/index.html'
       - 'src/main/resources/static/rule-theater-scenarios.js'
+      - 'src/main/resources/static/rule-theater-timeline.js'
       - 'src/main/resources/static/rule-theater-ui.js'
       - 'src/main/resources/static/js/rule-theater-3d.js'
       - 'src/main/resources/static/js/vendor/**'
@@ -74,6 +76,7 @@ jobs:
           new Function(inline[1]);
           new Function(fs.readFileSync('src/main/resources/static/turn-notice.js','utf8'));
           new Function(fs.readFileSync('src/main/resources/static/rule-theater-scenarios.js','utf8'));
+          new Function(fs.readFileSync('src/main/resources/static/rule-theater-timeline.js','utf8'));
           new Function(fs.readFileSync('src/main/resources/static/rule-theater-ui.js','utf8'));
           NODE
       - name: Validate Three.js module syntax
