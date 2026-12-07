@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.daifugo.game.config.GameRuleSettings;
-import com.example.daifugo.game.save.SoloCheckpointService;
+import com.example.daifugo.room.SoloCheckpointService;
 import com.example.daifugo.game.save.SoloGameSnapshot;
 import com.example.daifugo.game.cpu.CpuDifficulty;
 import com.example.daifugo.game.cpu.CpuGameService;
