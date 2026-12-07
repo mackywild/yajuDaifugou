@@ -1619,6 +1619,7 @@ function showMenu(){
   closeRealtime();
   stopYajuBgm();
   cancelAutoPass();
+  autoPassAttemptKey=null;
   currentState=null;selected.clear();
   history.replaceState({},'',location.pathname);
   if(progress.daily.date!==localDateKey()){
@@ -2178,7 +2179,7 @@ async function startRoomGame(){
 
 async function playCards(){
   try{
-    if(cpuSequenceRunning)return;
+    if(cpuSequenceRunning || passRequestPending)return;
     if(!currentState)return;
     const self=currentState.players.find(function(p){return p.self;});
     if(!self)return;
@@ -2233,7 +2234,10 @@ function scheduleAutoPass(state){
     && state.currentPlayerId===self.playerId && !(state.sevenTransfer||{}).pending
     && state.field && Array.isArray(state.field.cards) && state.field.cards.length>0
     && Array.isArray(state.legalMoves) && state.legalMoves.length===0;
-  if(!eligible)return;
+  if(!eligible){
+    if(!passRequestPending && !autoPassPending)autoPassAttemptKey=null;
+    return;
+  }
   // 状態の更新が重なっても同一ターンへの連投を禁止。
   const key=[roomId,state.matchId||'',self.playerId,
     state.field.cards.map(function(c){return c.suit+':'+c.rank;}).join(','),
