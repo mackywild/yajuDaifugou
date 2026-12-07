@@ -55,6 +55,12 @@ public class FirebaseWebProgressController {
         return Map.of("progress", progressService.saveBgm(requireUid(session), request.bgm()));
     }
 
+    @PatchMapping("/settings/volume")
+    public Map<String, Object> volume(
+            @RequestBody BgmVolumeRequest request, HttpSession session) {
+        return Map.of("progress", progressService.saveBgmVolume(requireUid(session), request.volume()));
+    }
+
     @PostMapping("/equipment")
     public Map<String, Object> equipment(
             @RequestBody EquipmentRequest request, HttpSession session) {
@@ -117,5 +123,6 @@ public class FirebaseWebProgressController {
 
     public record ProfileRequest(String displayName) {}
     public record SettingsRequest(boolean bgm) {}
+    public record BgmVolumeRequest(int volume) {}
     public record EquipmentRequest(String itemId) {}
 }
