@@ -675,7 +675,18 @@ private struct RuleCutInOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.82).ignoresSafeArea()
+            Color.black.opacity(cutIn.kind == .pass ? 0.04 : 0.82).ignoresSafeArea()
+            if cutIn.kind == .pass {
+                Text(cutIn.playerName + "   PASS")
+                    .font(.system(size: 24, weight: .black))
+                    .foregroundStyle(Color(red: 1, green: 0.73, blue: 0.75))
+                    .padding(.horizontal, 28).padding(.vertical, 16)
+                    .background(Color(red: 0.16, green: 0.035, blue: 0.05))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18)
+                        .stroke(Color(red: 0.89, green: 0.30, blue: 0.33), lineWidth: 1))
+                    .transition(.scale.combined(with: .opacity))
+            } else {
             VStack(spacing: 12) {
                 if cutIn.kind != .yajuSevenTransfer {
                     Text(cutIn.kind == .earlyShot ? "早漏" : "J BACK")
@@ -693,9 +704,10 @@ private struct RuleCutInOverlay: View {
                     .foregroundStyle(.white.opacity(0.75))
             }
             .padding(30)
+            }
         }
         .task(id: cutIn.id) {
-            try? await Task.sleep(nanoseconds: 1_900_000_000)
+            try? await Task.sleep(nanoseconds: cutIn.kind == .pass ? 1_500_000_000 : 1_900_000_000)
             onDismiss()
         }
     }
