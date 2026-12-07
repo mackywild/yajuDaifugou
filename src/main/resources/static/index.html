@@ -197,6 +197,14 @@
       color:#ffb9be;font-size:1.35rem;font-weight:1000;letter-spacing:.13em;box-shadow:0 12px 42px #000b}
     .cpu-transfer-stack{display:flex;align-items:center;padding-right:18px}.cpu-transfer-stack .card.back{margin-right:-18px}
     /* ルール演出は自分の番通知(5000)と上がり演出(6000)より前面に出す。 */
+.cutin.pass{background:transparent;pointer-events:none}
+    .cutin.pass:before{display:none}
+    .cutin.pass .cutin-box{min-width:0;padding:0;background:transparent;border:0;box-shadow:none;animation:none}
+    .cutin.pass .cutin-main{position:relative;left:auto;top:auto;transform:none;margin:0;max-width:90vw;
+      padding:15px 28px;border-radius:18px;background:rgba(42,9,12,.96);border:1px solid rgba(227,76,82,.72);
+      color:#ffb9be;font-size:1.35rem;font-weight:1000;letter-spacing:.13em;box-shadow:0 12px 42px #000b;
+      animation:multiPassBurst 1.45s cubic-bezier(.2,.8,.2,1) both}
+    @keyframes multiPassBurst{0%{transform:scale(.86);opacity:0}28%{transform:scale(1.06);opacity:1}100%{transform:scale(1);opacity:.72}}
     .cutin{position:fixed;inset:0;z-index:7000;background:#000c;display:grid;place-items:center;overflow:hidden}
     .cutin:before{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(167deg,
       transparent 0 44px,rgba(255,215,105,.07) 45px 49px,transparent 50px 88px);transform:skewY(-4deg)}
@@ -2653,6 +2661,18 @@ function processEvents(events){
   }
 
   unseen.forEach(function(e){
+    if(e.type==='PASS' && currentState && !isCpuGame(currentState)){
+      playLog.unshift(e.playerName+'：PASS');
+      playLog.splice(8);
+      const player=currentState.players.find(function(p){return p.playerId===e.playerId;});
+      // 自分のパスは操作済みのため、他人のパスだけを演出する。
+      if(!player || !player.self){
+        cutinQueue.push({
+          kind:'pass',title:'',main:e.playerName+'   PASS',simple:true,
+          playerIds:[e.playerId],players:[e.playerName],duration:1500
+        });
+      }
+    }
     if(e.type==='YAJU_SEVEN_TRANSFER'){
       cutinQueue.push({
         kind:'yaju',title:'',main:'野獣確定',simple:true,
@@ -2699,7 +2719,10 @@ function showNextCutin(){
   byId('cutinTitle').textContent=item.title;
   byId('cutinTitle').classList.toggle('hidden',!!item.simple);
   byId('cutinMain').textContent=item.main;
-  byId('cutinPlayer').textContent=item.kind==='yaju'?'':(item.players&&item.players[0]||'');
+  byId('cutinMain').classList.toggle('cpu-pass-burst',false);
+  byId('cutinPlayer').textContent=item.kind==='yaju'||item.kind==='pass'?'':(item.players&&item.players[0]||'');
+  byId('cutinPlayer').classList.toggle('hidden',item.kind==='pass');
+  byId('cutinPlayers').classList.toggle('hidden',item.kind==='pass');
   byId('cutinRoute').classList.toggle('hidden',item.kind!=='yaju'||!!item.simple);
 
   const players=byId('cutinPlayers');
