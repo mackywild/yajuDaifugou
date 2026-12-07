@@ -965,7 +965,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                     ),
                     multiplayerEventHistory = (
                         fromSevenTransfer.asReversed().map {
-                            "${it.playerName}：7渡しで8と10がそろい、野獣対象に確定！"
+                            "${it.playerName}：野獣確定"
                         } + multiplayerEventHistory
                     ).take(12),
                 )
