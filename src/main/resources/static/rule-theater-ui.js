@@ -49,9 +49,8 @@ const RuleTheater=(function(){
     if(event.type==='field'){
       renderCards(after,event.cards);
       after.classList.add('revealed');
-      if(item.mode==='yaju'){
-        after.querySelector('.rule-theater-zone-label').textContent=
-          event.at===2650?'第1段階：8を出す':'第2段階：10で上がる';
+      if(event.stageLabel){
+        after.querySelector('.rule-theater-zone-label').textContent=event.stageLabel;
       }
     }
     if(event.impact)showImpact(after,impact,burst,sparks);
