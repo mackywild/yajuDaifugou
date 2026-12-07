@@ -964,6 +964,7 @@ let pollTimer = null;
 let setupMode = 'solo';
 let lastEventId = Number(sessionStorage.getItem('yaju.pc.lastEventId') || 0);
 let cutinBusy = false;
+let cutinAnimationToken = 0;
 let cpuSequenceRunning = false;
 let cpuSequenceToken = 0;
 let spectatorTargetId = null;
@@ -2033,6 +2034,7 @@ function render(state){
     playLog.length=0;
     cutinQueue.length=0;
     cutinBusy=false;
+    cutinAnimationToken++;
     byId('cutin').className='cutin hidden';
     pushStateLog.lastKey=null;
     resetSpectatorView();
@@ -2530,6 +2532,7 @@ function showNextCutin(){
   }
   TurnNotice.setBlocked(true);
   cutinBusy=true;
+  const token=++cutinAnimationToken;
   const item=cutinQueue.shift();
   const overlay=byId('cutin');
   overlay.className='cutin '+(item.kind||'yaju');
@@ -2553,6 +2556,7 @@ function showNextCutin(){
 
   overlay.classList.remove('hidden');
   setTimeout(function(){
+    if(token!==cutinAnimationToken)return;
     overlay.classList.add('hidden');
     overlay.className='cutin hidden';
     cutinBusy=false;
