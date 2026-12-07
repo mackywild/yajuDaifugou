@@ -82,6 +82,23 @@ public class FirebaseWebProgressService {
         });
     }
 
+    /** 野獣BGMの音量を0～100%で保存。ON/OFFとは別設定として管理する。 */
+    private static int boundedVolume(Object value) {
+        int number = value instanceof Number n ? n.intValue() : 55;
+        return Math.max(0, Math.min(100, number));
+    }
+
+    public Map<String, Object> saveBgmVolume(String uid, int volume) {
+        if (volume < 0 || volume > 100) {
+            throw new IllegalArgumentException("BGM音量は0～100で指定してください");
+        }
+        return mutate(uid, progress -> {
+            Map<String, Object> settings = map(progress.get("settings"));
+            settings.put("bgmVolume", volume);
+            progress.put("settings", settings);
+        });
+    }
+
     public Map<String, Object> equip(String uid, String itemId) {
         Map<String, String> equipmentFields = Map.of(
                 "avatar_business", "equippedAvatarId",
@@ -323,7 +340,9 @@ public class FirebaseWebProgressService {
         }
         result.put("inventory", inventory);
         Map<String, Object> oldSettings = map(legacy.get("settings"));
-        result.put("settings", Map.of("bgm", !Boolean.FALSE.equals(oldSettings.get("bgm"))));
+        result.put("settings", Map.of(
+                "bgm", !Boolean.FALSE.equals(oldSettings.get("bgm")),
+                "bgmVolume", boundedVolume(oldSettings.get("bgmVolume"))));
         for (String field : List.of("equippedAvatarId", "equippedFrameId",
                 "equippedCardSkinId", "equippedEffectId")) {
             Object itemId = legacy.get(field);
