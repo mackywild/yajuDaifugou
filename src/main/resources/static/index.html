@@ -2270,6 +2270,7 @@ function render(state){
     TurnNotice.setBlocked(false);
   }
   syncCompletedMatches(state);
+  processSevenReceivedNotices(state);
   processEvents(state.events||[]);
   syncGameAudio(state);
   if(state.started)byId('roomRuleEditor').open=false;
@@ -2370,13 +2371,15 @@ async function saveRoomRules(){
 }
 
 let sevenReceivedRoomId=null;
+let sevenReceivedMatchId=null;
 let lastSevenReceivedId=0;
 let sevenReceivedQueue=[];
 let sevenReceivedOpen=false;
 
 function processSevenReceivedNotices(state){
-  if(sevenReceivedRoomId!==state.roomId){
+  if(sevenReceivedRoomId!==state.roomId || sevenReceivedMatchId!==(state.matchId||null)){
     sevenReceivedRoomId=state.roomId;
+    sevenReceivedMatchId=state.matchId||null;
     lastSevenReceivedId=0;
     sevenReceivedQueue=[];
     closeSevenReceivedDialog();
