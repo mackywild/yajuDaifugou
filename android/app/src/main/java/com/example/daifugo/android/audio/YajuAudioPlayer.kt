@@ -22,6 +22,19 @@ object YajuAudioPlayer {
     private var menuBgmPlayer: MediaPlayer? = null
     private var yajuBgmPlayer: MediaPlayer? = null
 
+    // 音量100%は既存の調整済みBGMを基準に拡大する（SEは対象外）。
+    private var volumePercent: Int = 55
+
+    @Synchronized
+    fun setBgmVolume(percent: Int) {
+        volumePercent = percent.coerceIn(0, 100)
+        menuBgmPlayer?.setVolume(menuVolume(), menuVolume())
+        yajuBgmPlayer?.setVolume(yajuVolume(), yajuVolume())
+    }
+
+    private fun menuVolume(): Float = (0.42f * volumePercent / 55f).coerceIn(0f, 1f)
+    private fun yajuVolume(): Float = (0.55f * volumePercent / 55f).coerceIn(0f, 1f)
+
     fun play(context: Context, cue: GameAudioCue) {
         val resourceName = when (cue) {
             GameAudioCue.YAJU_AVAILABLE -> "yaju_available"
@@ -54,7 +67,7 @@ object YajuAudioPlayer {
 
         val player = MediaPlayer.create(context.applicationContext, resourceId) ?: return
         player.isLooping = true
-        player.setVolume(0.42f, 0.42f)
+        player.setVolume(menuVolume(), menuVolume())
         player.setOnErrorListener { failedPlayer, _, _ ->
             synchronized(this) {
                 if (menuBgmPlayer === failedPlayer) menuBgmPlayer = null
@@ -86,7 +99,7 @@ object YajuAudioPlayer {
 
         val player = MediaPlayer.create(context.applicationContext, resourceId) ?: return
         player.isLooping = true
-        player.setVolume(0.55f, 0.55f)
+        player.setVolume(yajuVolume(), yajuVolume())
         player.setOnErrorListener { failedPlayer, _, _ ->
             synchronized(this) {
                 if (yajuBgmPlayer === failedPlayer) yajuBgmPlayer = null
