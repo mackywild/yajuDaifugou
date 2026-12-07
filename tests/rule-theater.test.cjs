@@ -71,7 +71,7 @@ test('forbidden finish is a penalty, not an illegal play',()=>{
 test('yaju demonstrates target activation and ordered eight then ten finish',()=>{
   const x=scenario('yaju');
   assert.equal(x.mode,'yaju');
-  assert.deepEqual(x.cards.map(c=>c.rank),['EIGHT','TEN']);
+  assert.deepEqual(Array.from(x.cards,c=>c.rank),['EIGHT','TEN']);
   assert.equal(x.after.length,0);
   assert.match(x.detail,/8を全て提出/);
   assert.match(x.detail,/10を全て提出/);
