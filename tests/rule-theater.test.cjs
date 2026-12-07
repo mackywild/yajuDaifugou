@@ -119,9 +119,9 @@ test('transfer, 8-cut and mark-lock timelines preserve the field semantics',()=>
   const transfer=events('sevenTransfer');
   assert.deepEqual(transfer.filter(e=>e.type==='move').map(e=>[e.at,e.index,e.to]),
     [[280,0,'field'],[1650,1,'recipient']]);
-  assert.deepEqual(transfer.find(e=>e.type==='field').cards.map(c=>c.rank),['SEVEN']);
-  assert.deepEqual(events('eightCut').find(e=>e.type==='field').cards,[]);
-  assert.deepEqual(events('markLock').find(e=>e.type==='field').cards.map(c=>c.rank),['NINE']);
+  assert.deepEqual(Array.from(transfer.find(e=>e.type==='field').cards,c=>c.rank),['SEVEN']);
+  assert.deepEqual(Array.from(events('eightCut').find(e=>e.type==='field').cards),[]);
+  assert.deepEqual(Array.from(events('markLock').find(e=>e.type==='field').cards,c=>c.rank),['NINE']);
 });
 test('Yaju activation precedes eight and ten submissions',()=>{
   const stages=events('yaju');
