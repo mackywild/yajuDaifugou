@@ -8,14 +8,14 @@
 (function(root){
   function forRule(item){
     const e=(at,type,properties={})=>Object.freeze({at,type,...properties});
-    const field=(at,cards,text,impact=false)=>e(at,'field',{cards:Object.freeze([...cards]),text,impact});
+    const field=(at,cards,text,impact=false,stageLabel=null)=>e(at,'field',{cards:Object.freeze([...cards]),text,impact,stageLabel});
     let events;
     switch(item.mode){
       case 'transfer':
         events=[
           e(0,'message',{text:'7♣を提出し、渡すカードを選ぶ'}),
           e(280,'move',{index:0,to:'field',text:'7♣を場に提出'}),
-          field(1200,item.after,'場：7♣',true),
+          field(1200,item.after,'場：7♣',true,'場：7のみ'),
           e(1650,'move',{index:1,to:'recipient',text:'A♠ → 次の未上がりプレイヤー'})
         ];
         break;
@@ -24,9 +24,9 @@
           e(0,'message',{text:'手札に8と10を保持'}),
           e(550,'impact',{text:'野獣対象確定！'}),
           e(1800,'move',{index:0,to:'field',text:'残りの8を全て提出'}),
-          field(2650,[item.cards[0]],'第1段階：8を提出'),
+          field(2650,[item.cards[0]],'第1段階：8を提出',false,'第1段階：8を出す'),
           e(3200,'move',{index:1,to:'field',text:'残りの10を全て提出'}),
-          field(4050,[item.cards[1]],'野獣上がり成功！',true)
+          field(4050,[item.cards[1]],'野獣上がり成功！',true,'第2段階：10で上がる')
         ];
         break;
       default:
