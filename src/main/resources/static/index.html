@@ -802,7 +802,7 @@
               <output id="homeBgmVolumeValue" for="homeBgmVolume">55%</output>
             </div>
           </div>
-          <div class="setting-row"><div><strong>CPU演出</strong><div class="mini">思考・PLAY・PASS・7渡しをアプリ版と同じテンポで表示</div></div><span class="badge gold">ON</span></div>
+          <div class="setting-row"><div><strong>CPU演出</strong><div class="mini">ON：思考・PLAY・PASS・7渡しをアニメーション表示 / OFF：演出を省略してテンポよく進行</div></div><button id="cpuEffectSwitch" class="switch" type="button" onclick="toggleCpuEffects()" aria-label="CPU演出切替" aria-pressed="true"></button></div>
           <div class="mini" style="padding-top:12px">プロフィール・進捗・装備はこのブラウザに保存されます。</div>
         </div>
       </div>
@@ -1080,6 +1080,8 @@ let autoPassPending=false;
 let autoPassAttemptKey=null;
 let passRequestPending=false;
 const SOLO_SAVE_KEY='yaju.pc.soloSaveToken.v1';
+const CPU_EFFECTS_KEY='yaju.pc.cpuEffects.v1';
+let cpuEffectsEnabled=localStorage.getItem(CPU_EFFECTS_KEY)!=='false';
 let soloCheckpointPending=null;
 let inviteJoinInFlight = false;
 let inviteStatusMessage = '';
@@ -1839,11 +1841,23 @@ function renderSettings(){
     element.classList.toggle('on',enabled);
     element.setAttribute('aria-pressed',String(enabled));
   }
+  const cpuEffectSwitch=byId('cpuEffectSwitch');
+  cpuEffectSwitch.classList.toggle('on',cpuEffectsEnabled);
+  cpuEffectSwitch.setAttribute('aria-pressed',String(cpuEffectsEnabled));
+  cpuEffectSwitch.title=cpuEffectsEnabled?'CPU演出：ON':'CPU演出：OFF';
   const value=bgmVolume();
   for(const name of ['homeBgmVolume','gameBgmVolume'])byId(name).value=String(value);
   byId('homeBgmVolumeValue').textContent=value+'%';
   byId('gameBgmVolumeValue').textContent=value+'%';
   byId('gameBgmSummaryValue').textContent='· '+(enabled?value+'%':'OFF');
+}
+
+function toggleCpuEffects(){
+  cpuEffectsEnabled=!cpuEffectsEnabled;
+  localStorage.setItem(CPU_EFFECTS_KEY,String(cpuEffectsEnabled));
+  renderSettings();
+  if(!cpuEffectsEnabled)hideCpuOverlay();
+  toast(cpuEffectsEnabled?'CPU演出をONにしました':'CPU演出をOFFにしました');
 }
 
 let bgmVolumePending=null;
@@ -3099,22 +3113,25 @@ async function runCpuSequence(token){
       await waitForCutins();
       if(token!==cpuSequenceToken)break;
 
-      showCpuThinking(cpu);
-      if(currentState)renderGame(currentState);
-      await delay(450);
-      if(token!==cpuSequenceToken)break;
+      // OFFでは思考待ち・カード移動演出を省略。CPUの手そのものは従来どおりAPIで実行する。
+      if(cpuEffectsEnabled){
+        showCpuThinking(cpu);
+        if(currentState)renderGame(currentState);
+        await delay(450);
+        if(token!==cpuSequenceToken)break;
+      }
 
       const result=await api('/api/rooms/'+encodeURIComponent(roomId)+'/cpu/next',{method:'POST'});
       hideCpuThinking();
       pushCpuActionLog(result);
-      await showCpuAction(result,token);
+      if(cpuEffectsEnabled)await showCpuAction(result,token);
       if(token!==cpuSequenceToken)break;
 
       hideCpuOverlay();
       selected.clear();
       currentState=result.state;
       render(result.state);
-      await delay(250);
+      if(cpuEffectsEnabled)await delay(250);
     }
   }catch(e){
     // CPU API側だけ先に進んだ／演出側で例外になった場合も、
