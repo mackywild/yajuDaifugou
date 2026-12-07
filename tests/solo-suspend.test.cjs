@@ -1,9 +1,10 @@
 'use strict';
+const {readHtmlFixture}=require('./web-source.cjs');
 const { test }=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const html=fs.readFileSync(path.join(__dirname,'../src/main/resources/static/index.html'),'utf8');
+const html=readHtmlFixture();
 const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)?.[1]||'';
 
 test('single-player suspend and resume are available without multiplayer controls changing',()=>{
