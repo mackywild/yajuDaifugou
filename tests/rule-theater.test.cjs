@@ -83,11 +83,21 @@ test('yaju demonstrates target activation and ordered eight then ten finish',()=
   assert.deepEqual(timeline.filter(e=>e.type==='move').map(e=>[e.at,e.index,e.to]),[[1800,0,'field'],[3200,1,'field']]);
   assert.deepEqual(timeline.filter(e=>e.type==='field').map(e=>[e.at,e.cards[0].rank]),[[2650,'EIGHT'],[4050,'TEN']]);
 });
-test('Three.js is self-hosted and disposal paths remain present',()=>{
-  assert.match(three,/import \* as THREE from '\.\/vendor\/three\.module\.js'/);
-  assert.ok(fs.existsSync(path.join(base,'js/vendor/three.module.js')));
-  assert.ok(fs.existsSync(path.join(base,'js/vendor/three.core.js')));
-  assert.ok(fs.existsSync(path.join(base,'js/vendor/THREE_LICENSE.txt')));
+test('Three.js is npm-managed and the deployed Vite module is self-contained',()=>{
+  const pkg=require('../package.json');
+  const lock=require('../package-lock.json');
+  assert.equal(pkg.dependencies.three,'0.180.0');
+  assert.equal(pkg.devDependencies.vite,'6.4.6');
+  assert.equal(lock.packages[''].dependencies.three,pkg.dependencies.three);
+  assert.equal(lock.packages[''].devDependencies.vite,pkg.devDependencies.vite);
+  assert.match(three,/import \* as THREE from 'three'/);
+  const bundle=path.join(base,'js/rule-theater-3d.bundle.js');
+  assert.ok(fs.existsSync(bundle),'Spring Boot must be able to serve the committed bundle');
+  const output=fs.readFileSync(bundle,'utf8');
+  assert.match(output,/createRuleTheater3D/);
+  assert.doesNotMatch(output,/from ['"]three['"]/);
+  assert.doesNotMatch(output,/vendor\/three\.module\.js/);
+  assert.match(ui,/import\('\/js\/rule-theater-3d\.bundle\.js'\)/);
   assert.match(three,/renderer\.setAnimationLoop\(null\)/);
   assert.match(three,/renderer\.dispose\(\)/);
   assert.match(three,/resizeObserver\.disconnect\(\)/);
