@@ -57,7 +57,14 @@
     blocked = Boolean(value);
     if (blocked) {
       const notice = element();
-      if (notice) notice.classList.add('hidden');
+      if (notice) {
+        // A notification that was visible before an event must resume afterward.
+        // A previously dismissed notice remains acknowledged.
+        if (notice.classList.contains && !notice.classList.contains('hidden')) {
+          observedTurnKey = null;
+        }
+        notice.classList.add('hidden');
+      }
     } else if (deferredState) {
       update(deferredState);
     }
