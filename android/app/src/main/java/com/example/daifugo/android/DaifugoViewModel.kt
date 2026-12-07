@@ -751,6 +751,8 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                     delay(450)
 
                     val result = localCpu.executeNextCpuTurn()
+                    // CPU演出の途中でアプリが終了しても、実行済みの手を復元できる。
+                    if (result.stateAfter.finished) clearSavedSolo() else persistLocalCpu()
                     val animationType = when (result.type) {
                         LocalCpuActionType.PLAY -> CpuAnimationType.PLAY
                         LocalCpuActionType.PASS -> CpuAnimationType.PASS
