@@ -1,4 +1,5 @@
 'use strict';
+const {readHtmlFixture}=require('./web-source.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -133,8 +134,7 @@ test('dismissed prompts stay acknowledged across a later cut-in', () => {
 });
 
 test('game screen wires the notice to the shared render path', () => {
-  const html = fs.readFileSync(
-    path.join(__dirname, '../src/main/resources/static/index.html'), 'utf8');
+  const html = readHtmlFixture();
   assert.match(html, /<script src="\/turn-notice\.js"><\/script>/);
   assert.match(html, /id="yourTurnNotice"/);
   assert.match(html, /onclick="TurnNotice\.dismiss\(\)"/);
