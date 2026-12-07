@@ -1208,6 +1208,7 @@
 
 <audio id="yajuBgm" src="/assets/audio/yaju_bgm.mp3" preload="auto" loop></audio>
 
+<script src="/rule-theater-scenarios.js"></script>
 <script src="/turn-notice.js"></script>
 <script>
 'use strict';
@@ -2774,18 +2775,9 @@ function renderTurnOrder(state){
 
 /* ルール解説は実ゲーム状態を変更しない独立デモ。サーバーへ操作を送らない。 */
 const RuleTheater=(function(){
-  const card=(s,r)=>({suit:s,rank:r,joker:r==='JOKER'});
-  const samples=[
-    {id:'revolution',label:'♛ 革命',rule:'revolution',theme:'revolution',cards:[card('SPADE','FIVE'),card('HEART','FIVE'),card('DIAMOND','FIVE'),card('CLUB','FIVE')],after:[card('SPADE','FIVE'),card('HEART','FIVE'),card('DIAMOND','FIVE'),card('CLUB','FIVE')],impact:'革命発動！',summary:'5の4枚組で革命',detail:'同じ数字を4枚出すとカードの強さが反転。もう一度革命すると元に戻る。'},
-    {id:'eightCut',label:'✦ 8切り',rule:'eightCut',cards:[card('SPADE','EIGHT')],after:[],impact:'8 CUT!',summary:'8を1枚出す',detail:'8を出すと場が流れ、フィールドが空になる。演出ではカードが消滅する。'},
-    {id:'markLock',label:'♥ 縛り',rule:'markLock',cards:[card('HEART','NINE')],after:[card('HEART','NINE')],impact:'♥ 縛り!',summary:'場の♥6に♥9を出す',detail:'直前の場札と同じマークの単体カードで返すと、場が流れるまでそのマークに縛られる。',context:'前の場：♥6'},
-    {id:'sevenTransfer',label:'➜ 7渡し',rule:'sevenTransfer',cards:[card('CLUB','SEVEN'),card('SPADE','ACE')],after:[card('CLUB','SEVEN')],impact:'7 TRANSFER!',summary:'7♣を出し、A♠を渡す',detail:'7を1枚出した後、手札から1枚選んで次の未上がりプレイヤーに渡す。右側は渡した後の場。',context:'渡すカード：A♠'},
-    {id:'jackBack',label:'↕ 11バック',rule:'jackBack',theme:'jackBack',cards:[card('DIAMOND','JACK')],after:[card('DIAMOND','JACK')],impact:'J BACK!',summary:'Jを1枚出す',detail:'場が流れるまで強さが一時的に反転する。革命と同時発動した場合は反転効果が相殺される。'},
-    {id:'forbidden',label:'✕ 禁止上がり',rule:'forbiddenFinish',theme:'forbidden',cards:[card('SPADE','TWO')],after:[card('SPADE','TWO')],impact:'反則上がり!',summary:'最後の1枚が♠2（通常時）',detail:'カードは場に出るが、禁止上がりでは反則として最下位になる。最強札は通常2、革命・Jバックによる強弱反転時は3。8・JOKER等も対象。'},
-    {id:'yaju',label:'♛ 野獣ルール',rule:'yajuRule',cards:[card('HEART','EIGHT'),card('SPADE','TEN')],after:[card('HEART','EIGHT'),card('SPADE','TEN')],impact:'野獣確定!',summary:'手札に8と10が1枚ずつ揃う',detail:'8と10を両方持つと野獣対象になる。最終局面では8を全部出し、その後10を全部出すことで野獣上がり。右側は配牌例（場札ではない）。',context:'右側：成立時の手札'}
-  ];
+  const samples=window.RuleTheaterScenarios||[];
   let items=[],index=0,timers=[],playing=false,previousFocus=null;
-  let engine=null,engineLoading=null;
+  let engine=null,engineLoading=null,engineGeneration=0;
   const el=id=>document.getElementById(id);
   const schedule=(fn,ms)=>{timers.push(setTimeout(fn,ms));};
   const clear=()=>{timers.forEach(clearTimeout);timers=[];};
@@ -2865,9 +2857,10 @@ const RuleTheater=(function(){
   }
   function loadThreeEngine(){
     if(engine||engineLoading)return;
+    const generation=++engineGeneration;
     engineLoading=import('/js/rule-theater-3d.js')
       .then(function(module){
-        if(!playing)return;
+        if(!playing || generation!==engineGeneration)return;
         engine=module.createRuleTheater3D(el('ruleTheaterScene'));
         clear();
         restart();
@@ -2875,17 +2868,17 @@ const RuleTheater=(function(){
       .catch(function(error){
         // WebGL 非対応や CDN 障害時にも、既存の CSS 演出で使えるようにする。
         if(engine){engine.destroy();engine=null;}
-        if(playing){
+        if(playing && generation===engineGeneration){
           console.warn('Three.js 3D manual unavailable; CSS fallback active',error);
           toast('3D描画を利用できないため、軽量版のマニュアルを表示します');
           restart();
         }
       })
-      .finally(function(){engineLoading=null;});
+      .finally(function(){if(generation===engineGeneration)engineLoading=null;});
   }
   function close(){
     if(!playing)return;
-    playing=false;clear();
+    playing=false;clear();engineGeneration++;engineLoading=null;
     if(engine){engine.destroy();engine=null;}
     el('ruleTheater').classList.add('hidden');
     previousFocus?.focus?.();
