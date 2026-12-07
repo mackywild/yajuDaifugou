@@ -99,6 +99,38 @@ test('reset clears the prompt on room exit', () => {
   assert.equal(f.visible(), true);
 });
 
+test('queued rule cut-ins defer a new turn prompt without acknowledging it', () => {
+  const f = fixture();
+  f.controller.setBlocked(true);
+  f.controller.update(f.state('me'));
+  assert.equal(f.visible(), false);
+  assert.equal(f.focuses(), 0);
+  f.controller.setBlocked(false);
+  assert.equal(f.visible(), true);
+  assert.equal(f.focuses(), 1);
+});
+
+test('rule cut-in temporarily hides an active turn prompt and restores it', () => {
+  const f = fixture();
+  f.controller.update(f.state('me'));
+  assert.equal(f.visible(), true);
+  f.controller.setBlocked(true);
+  assert.equal(f.visible(), false);
+  f.controller.setBlocked(false);
+  assert.equal(f.visible(), true);
+  assert.equal(f.focuses(), 2);
+});
+
+test('dismissed prompts stay acknowledged across a later cut-in', () => {
+  const f = fixture();
+  f.controller.update(f.state('me'));
+  f.controller.dismiss();
+  f.controller.setBlocked(true);
+  f.controller.setBlocked(false);
+  assert.equal(f.visible(), false);
+  assert.equal(f.focuses(), 1);
+});
+
 test('game screen wires the notice to the shared render path', () => {
   const html = fs.readFileSync(
     path.join(__dirname, '../src/main/resources/static/index.html'), 'utf8');
