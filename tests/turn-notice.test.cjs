@@ -14,7 +14,8 @@ function fixture() {
   const notice = {
     classList: {
       add(value) { classes.add(value); },
-      remove(value) { classes.delete(value); }
+      remove(value) { classes.delete(value); },
+      contains(value) { return classes.has(value); }
     },
     focus() { focused++; }
   };
