@@ -2969,6 +2969,8 @@ private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                     }
                 }
 
+                item { TurnOrderStrip(game) }
+
                 item {
                     var bgmSettingsOpen by remember { mutableStateOf(false) }
                     CasinoPanel(title = "♫ BGM設定") {
@@ -3470,6 +3472,66 @@ private fun CpuTurnAnimationOverlay(
                                 compact = true,
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * サーバーから届く players の席順をそのまま表示。
+ * 順番は番号で固定し、現在手番・自分・上がり済みを見分けられるようにする。
+ */
+@Composable
+private fun TurnOrderStrip(game: GameStateDto) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            "TURN ORDER  /  進行順",
+            color = CasinoGold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp),
+        ) {
+            itemsIndexed(game.players) { index, player ->
+                if (index > 0) {
+                    Text("→", color = CasinoGold, modifier = Modifier.padding(top = 8.dp))
+                }
+                val current = game.currentPlayerId == player.playerId
+                val finished = player.rank != null
+                Surface(
+                    shape = RoundedCornerShape(100.dp),
+                    color = if (current) Color(0xFF35401A) else Color(0xFF09140E),
+                    border = BorderStroke(
+                        if (current || player.self) 1.5.dp else 1.dp,
+                        if (current) CasinoGold
+                        else if (player.self) CasinoGold.copy(alpha = 0.6f)
+                        else Color.White.copy(alpha = 0.15f),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${index + 1}",
+                            color = CasinoGold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                        Text(
+                            player.playerName + if (player.self) " (自分)" else "",
+                            color = Color.White.copy(alpha = if (finished) 0.45f else 1f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (finished) Text("✓", color = CasinoGold, fontSize = 10.sp)
+                        else if (current) Text("●", color = CasinoGold, fontSize = 9.sp)
                     }
                 }
             }
