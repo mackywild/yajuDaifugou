@@ -17,6 +17,8 @@ import com.example.daifugo.game.domain.GameState
 import com.example.daifugo.game.domain.Mark
 import com.example.daifugo.game.domain.Player
 import com.example.daifugo.game.domain.Rank
+import com.example.daifugo.game.mode.GameMode
+import com.example.daifugo.game.save.SoloGameSnapshot
 import com.example.daifugo.game.service.GameEngine
 import com.example.daifugo.game.service.GameEngineFactory
 import com.example.daifugo.game.service.GameInitializer
@@ -223,6 +225,36 @@ class LocalCpuGameManager {
                 stateAfter = snapshot(),
             )
         }
+    }
+
+    /** 内部の全CPU手札・手番・革命・7渡し等を含むチェックポイント。 */
+    fun saveCheckpoint(): SoloGameSnapshot {
+        val current = requireState()
+        check(!current.isFinished) { "終了済みのCPU戦は中断できません" }
+        return SoloGameSnapshot(
+            SoloGameSnapshot.CURRENT_VERSION,
+            current,
+            requireSettings(),
+            requireHumanId(),
+            requireNotNull(localGameId),
+            requireNotNull(localGameId),
+            if (localGameMode == "YAJU_CHALLENGE") GameMode.YAJU_CHALLENGE else GameMode.CPU,
+            System.currentTimeMillis(),
+        )
+    }
+
+    /** 新規配牌し直さず、保存されたゲームコアをそのまま復元する。 */
+    fun restoreCheckpoint(saved: SoloGameSnapshot): GameStateDto {
+        require(saved.version() == SoloGameSnapshot.CURRENT_VERSION)
+        require(saved.mode() == GameMode.CPU || saved.mode() == GameMode.YAJU_CHALLENGE)
+        require(!saved.state().isFinished) { "終了したCPU戦です" }
+        state = saved.state()
+        settings = saved.rules()
+        engine = GameEngineFactory().create(saved.rules())
+        humanPlayerId = saved.humanPlayerId()
+        localGameId = saved.roomId()
+        localGameMode = if (saved.mode() == GameMode.YAJU_CHALLENGE) "YAJU_CHALLENGE" else "CPU_LOCAL"
+        return snapshot()
     }
 
     /** ローカル対戦状態を破棄する。 */
