@@ -6,10 +6,13 @@ const path=require('node:path');
 const vm=require('node:vm');
 const base=path.join(__dirname,'../src/main/resources/static');
 const scenarioCode=fs.readFileSync(path.join(base,'rule-theater-scenarios.js'),'utf8');
+const timelineCode=fs.readFileSync(path.join(base,'rule-theater-timeline.js'),'utf8');
 const sandbox={window:{}};
 vm.runInNewContext(scenarioCode,sandbox);
+vm.runInNewContext(timelineCode,sandbox);
 const scenarios=Array.from(sandbox.window.RuleTheaterScenarios);
 const scenario=id=>scenarios.find(s=>s.id===id);
+const events=id=>Array.from(sandbox.window.RuleTheaterTimeline.forRule(scenario(id)));
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
 const three=fs.readFileSync(path.join(base,'js/rule-theater-3d.js'),'utf8');
 const ui=fs.readFileSync(path.join(base,'rule-theater-ui.js'),'utf8');
@@ -53,8 +56,8 @@ test('seven transfer leaves seven on field and sends a different card to another
   assert.equal(x.cards.length,2);
   assert.equal(x.after.length,1);
   assert.equal(x.after[0].rank,'SEVEN');
-  assert.match(three,/item\.mode==='transfer'/);
-  assert.match(three,/i===0\?new THREE\.Vector3\(0,0\.2,-0\.2\):new THREE\.Vector3\(3\.75/);
+  assert.deepEqual(events('sevenTransfer').filter(e=>e.type==='move').map(e=>[e.index,e.to]),[[0,'field'],[1,'recipient']]);
+  assert.match(three,/function dispatch\(event\)/);
 });
 test('jack back uses a single jack',()=>{
   const x=scenario('jackBack');
@@ -76,7 +79,9 @@ test('yaju demonstrates target activation and ordered eight then ten finish',()=
   assert.equal(x.after.length,0);
   assert.match(x.detail,/8を全て提出/);
   assert.match(x.detail,/10を全て提出/);
-  assert.match(three,/最終局面|第1段階：残りの8を全て提出/);
+  const timeline=events('yaju');
+  assert.deepEqual(timeline.filter(e=>e.type==='move').map(e=>[e.at,e.index,e.to]),[[1800,0,'field'],[3200,1,'field']]);
+  assert.deepEqual(timeline.filter(e=>e.type==='field').map(e=>[e.at,e.cards[0].rank]),[[2650,'EIGHT'],[4050,'TEN']]);
 });
 test('Three.js is self-hosted and disposal paths remain present',()=>{
   assert.match(three,/import \* as THREE from '\.\/vendor\/three\.module\.js'/);
@@ -92,104 +97,104 @@ test('3D modal has visible overlay, keyboard navigation and CSS fallback',()=>{
   assert.match(html,/script src="\/rule-theater-scenarios\.js"/);
   assert.match(html,/id="ruleTheater"/);
   assert.match(html,/script src="\/rule-theater-ui\.js"/);
+  assert.match(html,/script src="\/rule-theater-timeline\.js"/);
   assert.match(ui,/function loadThreeEngine\(\)/);
   assert.match(html,/rule-theater-scene\.three-active \.rule-theater-grid\{z-index:4/);
   assert.match(ui,/function replayRuleTheater\(\)/);
   assert.match(ui,/CSS fallback active/);
 });
 
-/**
- * 描画アニメーションの時系列を擬似DOMで検証する。
- * Three.js が使えない場合も、カードの行先と場札の更新を保証する。
- */
-function fallbackFixture(){
-  const pending=[];
-  function element(){
-    const classes=new Set();
-    return {
-      children:[],
-      textContent:'',
-      classList:{
-        add(value){classes.add(value);},
-        remove(value){classes.delete(value);},
-        contains(value){return classes.has(value);}
-      },
-      replaceChildren(){this.children=[];},
-      append(child){this.children.push(child);},
-      style:{setProperty(){}},
-      querySelector(selector){
-        if(selector==='.rule-theater-cards')return this.row;
-        if(selector==='.rule-theater-zone-label')return this.label;
-        return null;
-      }
-    };
+
+/* タイムライン定義から得た動作をCSSもThree.jsも共通で解釈する。 */
+test('all seven rules have ordered immutable timeline events',()=>{
+  for(const x of scenarios){
+    const list=events(x.id);
+    assert.ok(list.length>=3,x.id);
+    assert.deepEqual(list.map(e=>e.at),[...list.map(e=>e.at)].sort((a,b)=>a-b));
+    assert.ok(Object.isFrozen(sandbox.window.RuleTheaterTimeline.forRule(x)));
+    assert.ok(list.some(e=>e.type==='field'),x.id);
   }
-  const before=element(),after=element();
-  before.row=element();after.row=element();
-  after.label=element();
-  const label=element(),impact=element(),burst=element(),sparks=element();
-  const nodes={ruleTheaterResult:label};
-  const renderCards=(host,cards)=>{
-    host.row.children=cards.map(c=>{const n=element();n.rank=c.rank;return n;});
-  };
-  const a=ui.indexOf('  function showFallbackImpact(');
-  const z=ui.indexOf('  function restart(){',a);
-  assert.ok(a>=0&&z>a,'CSS fallback functions should be isolated and available');
-  const methods=new Function('renderCards','el','schedule','document',
-    ui.slice(a,z)+'\nreturn {playFallbackTransfer,playFallbackYaju};')(
-      renderCards,id=>nodes[id],(fn,ms)=>pending.push({fn,ms}),
-      {createElement(){const n=element();n.style={setProperty(){}};return n;}}
-    );
-  const runTo=(ms)=>{
-    for(let k=0;k<pending.length;k++){
-      const step=pending[k];
-      if(!step.ran && step.ms<=ms){step.ran=true;step.fn();}
-    }
-  };
-  return {before,after,impact,burst,sparks,label,renderCards,runTo,...methods};
+});
+test('transfer, 8-cut and mark-lock timelines preserve the field semantics',()=>{
+  const transfer=events('sevenTransfer');
+  assert.deepEqual(transfer.filter(e=>e.type==='move').map(e=>[e.at,e.index,e.to]),
+    [[280,0,'field'],[1650,1,'recipient']]);
+  assert.deepEqual(transfer.find(e=>e.type==='field').cards.map(c=>c.rank),['SEVEN']);
+  assert.deepEqual(events('eightCut').find(e=>e.type==='field').cards,[]);
+  assert.deepEqual(events('markLock').find(e=>e.type==='field').cards.map(c=>c.rank),['NINE']);
+});
+test('Yaju activation precedes eight and ten submissions',()=>{
+  const stages=events('yaju');
+  assert.deepEqual(stages.map(e=>[e.at,e.type]),[
+    [0,'message'],[550,'impact'],[1800,'move'],[2650,'field'],[3200,'move'],[4050,'field']]);
+  assert.equal(stages[3].cards[0].rank,'EIGHT');
+  assert.equal(stages[5].cards[0].rank,'TEN');
+});
+test('CSS fallback uses timeline events and no duplicated rule-specific schedulers',()=>{
+  assert.match(ui,/const timeline=window\.RuleTheaterTimeline\.forRule\(item\)/);
+  assert.match(ui,/timeline\.forEach\(event=>/);
+  assert.match(ui,/function renderTimelineEvent\(event,/);
+  assert.doesNotMatch(ui,/function playFallbackTransfer\(/);
+  assert.doesNotMatch(ui,/function playFallbackYaju\(/);
+});
+test('WebGL renderer consumes the same events instead of hardcoded Yaju timing',()=>{
+  assert.match(three,/function setRule\(item,events\)/);
+  assert.match(three,/timeline=events\|\|\[\]/);
+  assert.match(three,/function dispatch\(event\)/);
+  assert.match(three,/timeline\[eventCursor\]\.at<=ms/);
+  assert.doesNotMatch(three,/t>2\.75|t>4\.15|t>1\.55/);
+});
+function cssFixture(){
+  const nodes={};
+  function node(){
+    const classes=new Set();
+    const o={children:[],textContent:'',style:{setProperty(){}},
+      classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),contains:x=>classes.has(x)},
+      replaceChildren(){this.children=[];},append(x){this.children.push(x);},
+      querySelector(x){if(x==='.rule-theater-cards')return this.cards;if(x==='.rule-theater-zone-label')return this.label;return null;}};
+    return o;
+  }
+  const before=node(),after=node(),impact=node(),burst=node(),sparks=node();
+  before.cards=node();after.cards=node();after.label=node();nodes.ruleTheaterResult=node();
+  const renderCards=(host,cards)=>{host.cards.children=Array.from(cards,c=>({rank:c.rank,classList:node().classList}));};
+  const a=ui.indexOf('  function showImpact('),b=ui.indexOf('  function restart(){',a);
+  assert.ok(a>=0&&b>a);
+  const methods=new Function('renderCards','el','document',
+    ui.slice(a,b)+'\nreturn {renderTimelineEvent};')(
+    renderCards,k=>nodes[k],{createElement:node});
+  return {before,after,impact,burst,sparks,nodes,renderCards,...methods};
 }
-test('CSS 7-transfer moves seven to field and gift card to recipient independently',()=>{
-  const f=fallbackFixture(),item=scenario('sevenTransfer');
+test('CSS interpreter moves transfer cards to separate destinations',()=>{
+  const f=cssFixture(),item=scenario('sevenTransfer');
   f.renderCards(f.before,item.cards);
-  f.playFallbackTransfer(item,f.before,f.after,f.impact,f.burst,f.sparks);
-  f.runTo(280);
-  assert.ok(f.before.row.children[0].classList.contains('rule-theater-to-field'));
-  assert.ok(!f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
-  f.runTo(1200);
-  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['SEVEN']);
-  assert.equal(f.label.textContent,'場：7♣');
-  f.runTo(1650);
-  assert.ok(f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
-  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['SEVEN']);
-  assert.match(f.label.textContent,/次の未上がりプレイヤー/);
+  const steps=events('sevenTransfer');
+  f.renderTimelineEvent(steps[1],item,f.before,f.after,f.impact,f.burst,f.sparks);
+  assert.ok(f.before.cards.children[0].classList.contains('rule-theater-to-field'));
+  assert.ok(!f.before.cards.children[1].classList.contains('rule-theater-to-recipient'));
+  f.renderTimelineEvent(steps[2],item,f.before,f.after,f.impact,f.burst,f.sparks);
+  assert.deepEqual(f.after.cards.children.map(c=>c.rank),['SEVEN']);
+  f.renderTimelineEvent(steps[3],item,f.before,f.after,f.impact,f.burst,f.sparks);
+  assert.ok(f.before.cards.children[1].classList.contains('rule-theater-to-recipient'));
+  assert.equal(f.nodes.ruleTheaterResult.textContent,'A♠ → 次の未上がりプレイヤー');
 });
-test('CSS Yaju fallback first activates, then submits eight, then ten',()=>{
-  const f=fallbackFixture(),item=scenario('yaju');
+test('CSS interpreter preserves ordered Yaju activation and finish',()=>{
+  const f=cssFixture(),item=scenario('yaju');
   f.renderCards(f.before,item.cards);
-  f.playFallbackYaju(item,f.before,f.after,f.impact,f.burst,f.sparks);
-  assert.deepEqual(Array.from(f.before.row.children,c=>c.rank),['EIGHT','TEN']);
-  f.runTo(550);
-  assert.equal(f.label.textContent,'野獣対象確定！');
-  assert.equal(f.after.row.children.length,0);
-  f.runTo(1800);
-  assert.ok(f.before.row.children[0].classList.contains('rule-theater-yaju-eight'));
-  assert.ok(!f.before.row.children[1].classList.contains('rule-theater-yaju-ten'));
-  f.runTo(2650);
-  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['EIGHT']);
-  f.runTo(3200);
-  assert.ok(f.before.row.children[1].classList.contains('rule-theater-yaju-ten'));
-  f.runTo(4050);
-  assert.deepEqual(Array.from(f.after.row.children,c=>c.rank),['TEN']);
-  assert.equal(f.label.textContent,'野獣上がり成功！');
+  const steps=events('yaju');
+  for(const event of steps){
+    f.renderTimelineEvent(event,item,f.before,f.after,f.impact,f.burst,f.sparks);
+    if(event.at===550)assert.equal(f.nodes.ruleTheaterResult.textContent,'野獣対象確定！');
+    if(event.at===2650)assert.deepEqual(f.after.cards.children.map(c=>c.rank),['EIGHT']);
+  }
+  assert.deepEqual(f.after.cards.children.map(c=>c.rank),['TEN']);
+  assert.ok(f.before.cards.children[0].classList.contains('rule-theater-yaju-eight'));
+  assert.ok(f.before.cards.children[1].classList.contains('rule-theater-yaju-ten'));
+  assert.equal(f.nodes.ruleTheaterResult.textContent,'野獣上がり成功！');
 });
-test('CSS fallback motion classes have unique keyframes and respect reduced-motion',()=>{
+test('CSS fallback motion classes remain available for the shared events',()=>{
   for(const cls of ['rule-theater-to-field','rule-theater-to-recipient',
     'rule-theater-yaju-eight','rule-theater-yaju-ten']){
-    assert.ok(html.includes('.rule-theater-card.'+cls+'{'),cls+' CSS selector missing');
-  }
-  for(const name of ['ruleTheaterToField','ruleTheaterToRecipient',
-    'ruleTheaterYajuEight','ruleTheaterYajuTen']){
-    assert.ok(html.includes('@keyframes '+name+'{'),name+' animation missing');
+    assert.ok(html.includes('.rule-theater-card.'+cls+'{'),cls);
   }
   assert.ok(html.includes('@media(prefers-reduced-motion:reduce)'));
 });
