@@ -464,6 +464,12 @@
       body.game-active .cutin-main{font-size:clamp(1.7rem,11vw,3rem)}
       body.game-active .cutin-route{font-size:1rem;padding:7px 20px}
     }
+    /* 7渡しの受領カードは本人の画面だけに表示する。 */
+  .seven-received-dialog{position:fixed;inset:0;z-index:3500;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px}
+  .seven-received-dialog.hidden{display:none}
+  .seven-received-panel{width:min(580px,95vw);padding:25px 18px;text-align:center;border:2px solid var(--gold);border-radius:22px;background:#181a25;box-shadow:0 16px 55px #000b}
+  .seven-received-cards{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:24px 0}
+  .seven-received-cards .card{transform:scale(1.3);margin:10px;pointer-events:none}
   </style>
   <link rel="stylesheet" href="/assets/macky-ui/2.0.3/style.css">
   <link rel="stylesheet" href="/assets/macky-ui/2.0.3/yaju-theme.css">
@@ -763,6 +769,15 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+<div id="sevenReceivedDialog" class="seven-received-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="sevenReceivedTitle">
+  <div class="seven-received-panel">
+    <div class="eyebrow">7 TRANSFER</div>
+    <h2 id="sevenReceivedTitle">カードを受け取りました</h2>
+    <div id="sevenReceivedSource" class="mini"></div>
+    <div id="sevenReceivedCards" class="seven-received-cards"></div>
+    <button type="button" class="btn gold wide" onclick="closeSevenReceivedDialog()">確認して閉じる</button>
+  </div>
+</div>
 
 <div id="cpuActionOverlay" class="cpu-overlay hidden" aria-live="polite">
   <div id="cpuThinking" class="cpu-thinking hidden"></div>
@@ -1727,12 +1742,51 @@ async function copyInvite(){
 }
 
 function render(state){
+  processSevenReceivedNotices(state);
   processEvents(state.events||[]);
   syncGameAudio(state);
   if(state.finished){renderResult(state);return;}
   if(!state.started){renderRoom(state);return;}
   renderGame(state);
   maybeStartCpuSequence();
+}
+
+let sevenReceivedRoomId=null;
+let lastSevenReceivedId=0;
+let sevenReceivedQueue=[];
+let sevenReceivedOpen=false;
+
+function processSevenReceivedNotices(state){
+  if(sevenReceivedRoomId!==state.roomId){
+    sevenReceivedRoomId=state.roomId;
+    lastSevenReceivedId=0;
+    sevenReceivedQueue=[];
+    closeSevenReceivedDialog();
+  }
+  const notices=((state.sevenTransfer||{}).receivedNotices||[])
+    .filter(function(n){return n.id>lastSevenReceivedId;})
+    .sort(function(a,b){return a.id-b.id;});
+  if(!notices.length)return;
+  lastSevenReceivedId=notices[notices.length-1].id;
+  notices.forEach(function(n){sevenReceivedQueue.push(n);});
+  showNextSevenReceivedDialog();
+}
+
+function showNextSevenReceivedDialog(){
+  if(sevenReceivedOpen || !sevenReceivedQueue.length)return;
+  const notice=sevenReceivedQueue.shift();
+  sevenReceivedOpen=true;
+  byId('sevenReceivedSource').textContent=notice.sourcePlayerName+' から受け取ったカード';
+  const host=byId('sevenReceivedCards');
+  host.innerHTML='';
+  notice.cards.forEach(function(card){host.appendChild(cardElement(card,false,-1));});
+  byId('sevenReceivedDialog').classList.remove('hidden');
+}
+
+function closeSevenReceivedDialog(){
+  byId('sevenReceivedDialog').classList.add('hidden');
+  sevenReceivedOpen=false;
+  showNextSevenReceivedDialog();
 }
 
 function renderRoom(state){
