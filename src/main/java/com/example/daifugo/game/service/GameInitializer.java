@@ -3,6 +3,7 @@ package com.example.daifugo.game.service;
 import java.util.List;
 import java.util.Objects;
 
+import com.example.daifugo.game.domain.Card;
 import com.example.daifugo.game.domain.Deck;
 import com.example.daifugo.game.domain.GamePhase;
 import com.example.daifugo.game.domain.GameState;
