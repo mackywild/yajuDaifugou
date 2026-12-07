@@ -2817,6 +2817,13 @@ const RuleTheater=(function(){
     el('ruleTheaterResult').textContent=item.context||'発動条件 → 結果';
     // 同じ要素でアニメーションを繰り返せるよう再描画を確定
     void before.offsetWidth;
+    if(item.mode==='yaju'){
+      impact.classList.add('revealed');
+      schedule(()=>{el('ruleTheaterResult').textContent='8と10の所持で野獣対象確定';},550);
+      schedule(()=>{el('ruleTheaterResult').textContent='最終局面：8を全て提出';},1800);
+      schedule(()=>{el('ruleTheaterResult').textContent='最後に10を全て提出して野獣上がり';},3200);
+      return;
+    }
     schedule(()=>{before.classList.add('playing');},280);
     schedule(()=>{
       after.classList.add('revealed');impact.classList.add('revealed');burst.classList.add('active');
@@ -2829,6 +2836,11 @@ const RuleTheater=(function(){
   function select(next){
     index=(next+items.length)%items.length;
     el('ruleTheaterScene').dataset.theme=items[index].theme||'default';
+    const scenario=items[index];
+    el('ruleTheaterBefore').querySelector('.rule-theater-zone-label').textContent=
+      scenario.mode==='yaju'?'成立時の手札':scenario.mode==='transfer'?'7と渡すカード':'出すカード';
+    el('ruleTheaterAfter').querySelector('.rule-theater-zone-label').textContent=
+      scenario.mode==='yaju'?'8 → 10の順で提出':scenario.mode==='transfer'?'場：7のみ':'出した後の場';
     el('ruleTheaterStep').textContent=(index+1)+' / '+items.length;
     el('ruleTheaterSummary').textContent=items[index].summary;
     el('ruleTheaterDetail').textContent=items[index].detail;
@@ -2861,12 +2873,14 @@ const RuleTheater=(function(){
     engineLoading=import('/js/rule-theater-3d.js')
       .then(function(module){
         if(!playing || generation!==engineGeneration)return;
-        engine=module.createRuleTheater3D(el('ruleTheaterScene'));
+        engine=module.createRuleTheater3D(el('ruleTheaterScene'),function(label){
+          if(playing && generation===engineGeneration)el('ruleTheaterResult').textContent=label;
+        });
         clear();
         restart();
       })
       .catch(function(error){
-        // WebGL 非対応や CDN 障害時にも、既存の CSS 演出で使えるようにする。
+        // WebGL 非対応時にも、既存の CSS 演出で使えるようにする。
         if(engine){engine.destroy();engine=null;}
         if(playing && generation===engineGeneration){
           console.warn('Three.js 3D manual unavailable; CSS fallback active',error);
