@@ -90,6 +90,20 @@ public class GameRoomService {
     }
 
     /**
+     * 保存データに含まれるCPU専用ルームIDを使用して復元する。
+     * 元の部屋が残っていてもチェックポイントを正本として置き換える。
+     */
+    public GameRoom restoreCpuRoom(com.example.daifugo.game.save.SoloGameSnapshot snapshot) {
+        GameRoom room = new GameRoom(snapshot.roomId(), snapshot.mode(), snapshot.rules());
+        for (Player player : snapshot.state().getPlayers()) {
+            room.addPlayer(player);
+        }
+        room.restoreCpuGame(snapshot, gameEngineFactory.create(snapshot.rules()));
+        roomMap.put(snapshot.roomId(), room);
+        return room;
+    }
+
+    /**
      * 指定された部屋へプレイヤーを参加させる。
      * 最初に参加したプレイヤーはホストになる。
      *
