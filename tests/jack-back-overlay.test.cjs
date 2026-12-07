@@ -1,12 +1,11 @@
 'use strict';
+const {readHtmlFixture}=require('./web-source.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(
-  path.join(__dirname, '../src/main/resources/static/index.html'), 'utf8'
-);
+const html = readHtmlFixture();
 
 function zIndex(selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
