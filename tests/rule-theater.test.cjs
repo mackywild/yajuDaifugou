@@ -1,4 +1,5 @@
 'use strict';
+const {readHtmlFixture}=require('./web-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -13,7 +14,7 @@ vm.runInNewContext(timelineCode,sandbox);
 const scenarios=Array.from(sandbox.window.RuleTheaterScenarios);
 const scenario=id=>scenarios.find(s=>s.id===id);
 const events=id=>Array.from(sandbox.window.RuleTheaterTimeline.forRule(scenario(id)));
-const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
+const html=readHtmlFixture();
 const three=fs.readFileSync(path.join(base,'js/rule-theater-3d.js'),'utf8');
 const ui=fs.readFileSync(path.join(base,'rule-theater-ui.js'),'utf8');
 
@@ -238,5 +239,23 @@ test('3D impact particles can be reused across multiple events without allocatio
       assert.equal(p.mesh.material.opacity,1);
       assert.equal(p.mesh.visible,true);
     }
+  }
+});
+
+test('HTML shell loads extracted CSS and classic script in safe order',()=>{
+  const page=fs.readFileSync(path.join(base,'index.html'),'utf8');
+  assert.match(page,/<link rel="stylesheet" href="\/styles\/game\.css">/);
+  assert.match(page,/<link rel="stylesheet" href="\/styles\/rule-theater\.css">/);
+  assert.match(page,/<script src="\/js\/game\.js"><\/script>/);
+  assert.doesNotMatch(page,/<style\s*>/);
+  assert.doesNotMatch(page,/<script\s*>/);
+  const scenario=page.indexOf('/rule-theater-scenarios.js');
+  const timeline=page.indexOf('/rule-theater-timeline.js');
+  const theater=page.indexOf('/rule-theater-ui.js');
+  const notice=page.indexOf('/turn-notice.js');
+  const game=page.indexOf('/js/game.js');
+  assert.ok(scenario>=0 && scenario<timeline && timeline<theater && theater<notice && notice<game);
+  for(const name of ['styles/game.css','styles/rule-theater.css','js/game.js']){
+    assert.ok(fs.statSync(path.join(base,name)).size>100,name);
   }
 });
