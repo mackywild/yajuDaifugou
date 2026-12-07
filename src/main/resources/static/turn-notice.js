@@ -4,6 +4,8 @@
 // polling must not repeat it, but a page reload should notify the player again.
 (function (scope) {
   let observedTurnKey = null;
+  let deferredState = null;
+  let blocked = false;
 
   function element() {
     return document.getElementById('yourTurnNotice');
@@ -11,11 +13,13 @@
 
   function reset() {
     observedTurnKey = null;
+    deferredState = null;
     const notice = element();
     if (notice) notice.classList.add('hidden');
   }
 
   function update(state) {
+    deferredState = state;
     const self = state && Array.isArray(state.players)
       ? state.players.find(function (player) { return player.self; })
       : null;
@@ -28,6 +32,13 @@
 
     const key = String(state.roomId) + ':' + String(self.playerId);
     if (key === observedTurnKey) return;
+    // Rule and finish animations take priority. The turn prompt appears only
+    // after those animations complete; its acknowledgement is not consumed.
+    if (blocked) {
+      const pendingNotice = element();
+      if (pendingNotice) pendingNotice.classList.add('hidden');
+      return;
+    }
     observedTurnKey = key;
 
     const notice = element();
@@ -42,5 +53,17 @@
     // Keep observedTurnKey until the player's turn actually ends.
   }
 
-  scope.TurnNotice = { update: update, dismiss: dismiss, reset: reset };
+  function setBlocked(value) {
+    blocked = Boolean(value);
+    if (blocked) {
+      const notice = element();
+      if (notice) notice.classList.add('hidden');
+    } else if (deferredState) {
+      update(deferredState);
+    }
+  }
+
+  scope.TurnNotice = {
+    update: update, dismiss: dismiss, reset: reset, setBlocked: setBlocked
+  };
 })(window);
