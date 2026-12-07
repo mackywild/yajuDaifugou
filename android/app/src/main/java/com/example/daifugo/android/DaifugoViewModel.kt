@@ -14,6 +14,13 @@ import com.example.daifugo.android.progression.DailyMissionRules
 import com.example.daifugo.android.progression.PlayerProgress
 import com.example.daifugo.android.progression.PlayerProgressRepository
 import com.example.daifugo.game.config.GameLimits
+import com.example.daifugo.game.save.SoloGameSnapshot
+import java.io.File
+import java.io.FileOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -61,9 +68,11 @@ data class YajuCutIn(
     val id: Long,
     val playerIds: List<String>,
     val playerNames: List<String>,
+    val fromSevenTransfer: Boolean = false,
 )
 
 enum class RuleCutInType {
+    PASS,
     EIGHT_CUT,
     JACK_BACK,
     EARLY_SHOT,
@@ -108,14 +117,18 @@ data class DaifugoUiState(
     val playGamesDisplayName: String? = null,
     val progress: PlayerProgress = PlayerProgress(),
     val lastEarnedExp: Int = 0,
+    val bgmEnabled: Boolean = true,
+    val bgmVolume: Int = 55,
     val roomId: String? = null,
     val gameState: GameStateDto? = null,
+    val hasSavedSolo: Boolean = false,
     val selectedCardIndices: Set<Int> = emptySet(),
     val loading: Boolean = false,
     val socketConnected: Boolean = false,
     val cpuTurnInProgress: Boolean = false,
     val cpuTurnAnimation: CpuTurnAnimation? = null,
     val cpuActionHistory: List<String> = emptyList(),
+    val multiplayerEventHistory: List<String> = emptyList(),
     val yajuCutIn: YajuCutIn? = null,
     val ruleCutIns: List<RuleCutIn> = emptyList(),
     val errorMessage: String? = null,
@@ -132,6 +145,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     private val preferences = application.getSharedPreferences("daifugo", 0)
     private val progressRepository = PlayerProgressRepository(application)
     private val initialProgress = progressRepository.load()
+    private val localSaveFile = File(application.filesDir, "solo-game.save")
 
     private val _uiState = MutableStateFlow(
         DaifugoUiState(
@@ -140,6 +154,9 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
             serverUrl = DEFAULT_PUBLIC_SERVER_URL,
             playerName = if (initialProgress.profileConfigured) initialProgress.displayName else "",
             progress = initialProgress,
+            hasSavedSolo = localSaveFile.isFile,
+            bgmEnabled = preferences.getBoolean("bgm_enabled", true),
+            bgmVolume = preferences.getInt("bgm_volume", 55).coerceIn(0, 100),
         )
     )
     val uiState: StateFlow<DaifugoUiState> = _uiState.asStateFlow()
@@ -340,6 +357,17 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
 
     fun openSettings() = update { copy(screen = DaifugoScreen.SETTINGS, errorMessage = null, infoMessage = null) }
 
+    fun setBgmEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean("bgm_enabled", enabled).apply()
+        update { copy(bgmEnabled = enabled) }
+    }
+
+    fun setBgmVolume(volume: Int) {
+        val bounded = volume.coerceIn(0, 100)
+        preferences.edit().putInt("bgm_volume", bounded).apply()
+        update { copy(bgmVolume = bounded) }
+    }
+
     fun receivePresent(presentId: String) {
         runCatching { progressRepository.receivePresent(presentId) }
             .onSuccess { result ->
@@ -423,6 +451,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startCpuGame() = launchAction {
+        require(!localSaveFile.exists()) { "中断中のCPU戦があります。再開するか削除してください" }
         val state = _uiState.value
         val playerName = validatedPlayerName()
         val rules = RuleSettingsDto(
@@ -453,6 +482,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startYajuChallenge() = launchAction {
+        require(!localSaveFile.exists()) { "中断中のCPU戦があります。再開するか削除してください" }
         val state = _uiState.value
         val playerName = validatedPlayerName()
         val rules = RuleSettingsDto(
@@ -520,6 +550,28 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                 .onFailure(::handleError)
             if (!silent) update { copy(loading = false) }
         }
+    }
+
+    fun updateRoomRules(settings: RuleSettingsDto) = launchAction {
+        val room = _uiState.value.gameState ?: error("部屋情報がありません")
+        require(room.host && !room.started
+            && (room.gameMode == "MULTIPLAYER" || room.gameMode == "MULTI_YAJU_CHALLENGE")) {
+            "ルール変更は待機中の部屋のホストだけが行えます"
+        }
+        require(!settings.yajuRule || settings.eightCut) {
+            "野獣ルール使用時は8切りが必須です"
+        }
+        applyGameState(api.changeRoomRules(requireRoomId(), settings))
+        update { copy(infoMessage = "対戦ルールを変更しました") }
+    }
+
+    fun prepareRematch() = launchAction {
+        val current = _uiState.value.gameState ?: error("ゲーム状態がありません")
+        require(current.finished && current.host
+                && (current.gameMode == "MULTIPLAYER" || current.gameMode == "MULTI_YAJU_CHALLENGE")) {
+            "再戦の準備は対戦終了後にホストのみ操作できます"
+        }
+        applyGameState(api.rematch(requireRoomId()))
     }
 
     fun startGame() = launchAction {
@@ -590,6 +642,8 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         if (game?.isLocalCpuGame == true) {
             cpuTurnJob?.cancel()
             cpuTurnJob = null
+            if (!game.finished) persistLocalCpu()
+            else clearSavedSolo()
             localCpu.close()
         } else {
             api.leave(requireRoomId())
@@ -609,9 +663,59 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                 cpuActionHistory = emptyList(),
                 yajuCutIn = null,
                 ruleCutIns = emptyList(),
-                infoMessage = if (game?.isLocalCpuGame == true) "CPU戦を終了しました" else "部屋から退出しました",
+                hasSavedSolo = localSaveFile.isFile,
+                infoMessage = if (game?.isLocalCpuGame == true) "CPU戦を中断保存しました" else "部屋から退出しました",
             )
         }
+    }
+
+    /** 中断セーブは必ず新しいファイルへ書いてからアトミック置換する。 */
+    private fun persistLocalCpu() {
+        val save = localCpu.saveCheckpoint()
+        val temp = File(localSaveFile.parentFile, "solo-game.save.tmp")
+        try {
+            FileOutputStream(temp).use { file ->
+                ObjectOutputStream(file).use { stream ->
+                    stream.writeObject(save)
+                    stream.flush()
+                    file.fd.sync()
+                }
+            }
+            try {
+                Files.move(temp.toPath(), localSaveFile.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), localSaveFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING)
+            }
+            update { copy(hasSavedSolo = true) }
+        } finally { temp.delete() }
+    }
+
+    private fun clearSavedSolo() {
+        localSaveFile.delete()
+        update { copy(hasSavedSolo = false) }
+    }
+
+    fun discardSavedSolo() {
+        if (_uiState.value.screen == DaifugoScreen.GAME) return
+        clearSavedSolo()
+    }
+
+    fun resumeSavedSolo() = launchAction {
+        require(localSaveFile.isFile) { "保存されたCPU戦がありません" }
+        val snapshot = ObjectInputStream(localSaveFile.inputStream()).use { it.readObject() }
+        require(snapshot is SoloGameSnapshot) { "保存データが不正です" }
+        cpuTurnJob?.cancel()
+        cpuTurnJob = null
+        lastHandledEventId = 0L
+        stopRoomRealtime()
+        val restored = localCpu.restoreCheckpoint(snapshot)
+        lastHandledEventId = restored.events.maxOfOrNull { it.id } ?: 0L
+        update { copy(gameState = restored, cpuActionHistory = emptyList(), cpuTurnAnimation = null,
+            cpuTurnInProgress = false, yajuCutIn = null, ruleCutIns = emptyList()) }
+        applyGameState(restored)
+        startCpuTurnSequence()
     }
 
     /**
@@ -648,6 +752,8 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                     delay(450)
 
                     val result = localCpu.executeNextCpuTurn()
+                    // CPU演出の途中でアプリが終了しても、実行済みの手を復元できる。
+                    if (result.stateAfter.finished) clearSavedSolo() else persistLocalCpu()
                     val animationType = when (result.type) {
                         LocalCpuActionType.PLAY -> CpuAnimationType.PLAY
                         LocalCpuActionType.PASS -> CpuAnimationType.PASS
@@ -818,7 +924,30 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun applyGameState(newState: GameStateDto) {
+        if (newState.isLocalCpuGame) {
+            if (newState.finished) clearSavedSolo()
+            else persistLocalCpu()
+        }
+        // 新しい試合では共有イベント採番が1から始まるため旧IDを引き継がない。
+        val previousMatchId = _uiState.value.gameState?.matchId
+        if (previousMatchId != newState.matchId) {
+            lastHandledEventId = 0L
+            update { copy(yajuCutIn = null, ruleCutIns = emptyList(), multiplayerEventHistory = emptyList()) }
+        }
         processGameEvents(newState)
+
+        // 再戦で前の結果画面を見逃した場合も試合ID別に戦績を回復する。
+        newState.completedMatches.forEach { match ->
+            progressRepository.recordMatch(
+                matchId = match.matchId,
+                rank = match.rank,
+                playerCount = match.playerCount,
+                yajuStatus = if (match.yajuSuccess) "COMPLETED" else if (match.yajuTarget) "ACTIVE" else "NONE",
+                challenge = match.challenge,
+            )?.let { result ->
+                update { copy(progress = result.progress, lastEarnedExp = result.earnedExp) }
+            }
+        }
 
         val previous = _uiState.value.gameState
 
@@ -827,7 +956,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
             val rank = self?.rank
             if (self != null && rank != null) {
                 progressRepository.recordMatch(
-                    matchId = newState.roomId,
+                    matchId = newState.matchId ?: newState.roomId,
                     rank = rank,
                     playerCount = newState.players.size,
                     yajuStatus = self.yajuStatus,
@@ -894,12 +1023,34 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
             _audioCues.tryEmit(GameAudioCue.YAJU_AVAILABLE)
         }
 
+        val fromSevenTransfer = unseen.filter { it.type == "YAJU_SEVEN_TRANSFER" }
+        if (fromSevenTransfer.isNotEmpty()) {
+            val newest = fromSevenTransfer.last()
+            update {
+                copy(
+                    yajuCutIn = YajuCutIn(
+                        id = newest.id,
+                        playerIds = listOf(newest.playerId),
+                        playerNames = listOf(newest.playerName),
+                        fromSevenTransfer = true,
+                    ),
+                    multiplayerEventHistory = (
+                        fromSevenTransfer.asReversed().map {
+                            "${it.playerName}：野獣確定"
+                        } + multiplayerEventHistory
+                    ).take(12),
+                )
+            }
+            _audioCues.tryEmit(GameAudioCue.YAJU_AVAILABLE)
+        }
+
         if (unseen.any { it.type == "YAJU_SUCCESS" }) {
             _audioCues.tryEmit(GameAudioCue.YAJU_SUCCESS)
         }
 
         val newRuleCutIns = unseen.mapNotNull { event ->
             val type = when (event.type) {
+                "PASS" -> if (!state.isLocalCpuGame && state.players.none { it.playerId == event.playerId && it.self }) RuleCutInType.PASS else null
                 "EIGHT_CUT" -> RuleCutInType.EIGHT_CUT
                 "JACK_BACK" -> RuleCutInType.JACK_BACK
                 "EARLY_SHOT" -> RuleCutInType.EARLY_SHOT
@@ -909,6 +1060,14 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         }
         if (newRuleCutIns.isNotEmpty()) {
             update { copy(ruleCutIns = ruleCutIns + newRuleCutIns) }
+        }
+        if (!state.isLocalCpuGame) {
+            val passes = unseen.filter { it.type == "PASS" }
+            if (passes.isNotEmpty()) {
+                update { copy(multiplayerEventHistory = (
+                    passes.asReversed().map { "${it.playerName}：PASS" } + multiplayerEventHistory
+                ).take(12)) }
+            }
         }
 
         lastHandledEventId = maxOf(lastHandledEventId, unseen.maxOf { it.id })

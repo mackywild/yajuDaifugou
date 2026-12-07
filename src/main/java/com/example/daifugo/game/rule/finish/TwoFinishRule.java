@@ -7,24 +7,24 @@ import com.example.daifugo.game.domain.Rank;
 import com.example.daifugo.game.rule.FinishRule;
 
 /**
- * 2上がりを禁止にする
+ * 禁止上がりはその時点の最強ランクで判定する。
+ * 通常時は2、革命またはJバックによる強弱反転時は3が対象。
+ * 革命とJバックが重なる場合は反転を相殺する。
  */
-public class TwoFinishRule implements FinishRule{
+public class TwoFinishRule implements FinishRule {
     @Override
     public boolean isForbidden(
             GameState state,
             Player player,
             CardCombination combination
     ) {
-        return combination.getCards()
-            .stream()
-            .anyMatch(card ->
-                card.getRank() == Rank.TWO
-            );
+        Rank forbiddenRank = state.isStrengthReversed() ? Rank.THREE : Rank.TWO;
+        return combination.getCards().stream()
+                .anyMatch(card -> card.getRank() == forbiddenRank);
     }
 
     @Override
     public String getMessage() {
-        return "2を含む組み合わせでは上がれません";
+        return "現在の強さで最強のカードを含む上がりは禁止です";
     }
 }

@@ -18,7 +18,7 @@ public record PendingSevenTransfer(
         String targetPlayerId,
         int cardCount,
         boolean clearFieldAfterTransfer
-) {
+) implements java.io.Serializable {
     public PendingSevenTransfer {
         Objects.requireNonNull(sourcePlayerId, "sourcePlayerId must not be null");
         Objects.requireNonNull(targetPlayerId, "targetPlayerId must not be null");

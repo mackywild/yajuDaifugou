@@ -270,3 +270,39 @@ CPU側からテーブル中央へカード移動
 - 全ゲーム/CPUテストソース: Java 21型・構文チェック PASS
 
 この実行環境ではGradle distributionを外部取得できないため、最終 `./gradlew test` / Android APK / Xcode buildはGitHub Actionsまたはローカル開発環境で実行してください。
+
+## 3Dルールマニュアルのビルド（PC Webのみ）
+
+3Dルールマニュアルは Three.js `0.180.0` を npm で固定し、Vite `6.4.6` で **ブラウザ配信用の単一ESモジュール**にバンドルします。通常のSpring Bootサーバー起動やAndroid/iOSのビルドにNode.jsは不要です。
+
+```bash
+# Node.js 22（または20.19以降）を推奨
+npm ci
+npm run build:3d
+# Javaサーバーは従来どおり
+./gradlew bootRun
+```
+
+- 編集するソース: `src/main/resources/static/js/rule-theater-3d.js`
+- バンドル定義: `vite.rule-theater.config.mjs`
+- ブラウザが読む生成物: `src/main/resources/static/js/rule-theater-3d.bundle.js`
+- `package-lock.json` と生成物は **Git管理対象**。デプロイ先のJavaサーバーではnpmを実行しません。
+- `refDev` と `deskDevlop` への変更およびPRでは `.github/workflows/build-rule-theater.yml` がビルドを再現し、Git管理された配信用JSと一致するかを検証します。CIはファイルを更新・コミットしません。
+- 依存更新は開発側で `npm install` により `package-lock.json` を更新し、`npm ci && npm run build:3d` で生成物を更新したうえで3ファイルを一緒にコミットしてください。
+- WebGL非対応やJSの読み込み失敗時はCSSフォールバックが継続動作します。
+- 依存関係を更新するときは `package.json` のバージョンを変更し、生成物・ロックファイル・Web自動テスト結果を合わせてレビューしてください。
+
+旧 `js/vendor/three.core.js` / `three.module.js` は削除済みです。MITライセンス全文は `js/vendor/THREE_LICENSE.txt` に保持し、配信用バンドルにもライセンス表示を含めています。
+
+## Web画面ファイル構成（リファクタリング③）
+
+PCブラウザ版はSpring Bootが静的ファイルをそのまま配信します。メイン画面に新たなフロントエンドビルド工程は不要です。
+
+- `src/main/resources/static/index.html`：HTML構造、CSSとJavaScriptの読み込み順を管理
+- `src/main/resources/static/styles/game.css`：ゲーム・共通画面のスタイル
+- `src/main/resources/static/styles/rule-theater.css`：3Dルールマニュアル専用のスタイル
+- `src/main/resources/static/js/game.js`：従来の画面制御・グローバル関数（通常のclassic script）
+- `src/main/resources/static/rule-theater-scenarios.js`、`rule-theater-timeline.js`、`rule-theater-ui.js`：ルールマニュアル関連
+- `src/main/resources/static/js/rule-theater-3d.bundle.js`：Viteビルド済みのThree.jsモジュール
+
+インラインのイベントハンドラとの互換性のため、`js/game.js` は `type="module"` に変更しないでください。分割後のソースを検証する既存テストは `tests/web-source.cjs` 経由で参照し、実ページが外部アセットを正しい順序で読み込むことは専用テストで確認しています。

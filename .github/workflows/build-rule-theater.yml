@@ -1,0 +1,59 @@
+name: Build Three.js Rule Theater
+
+on:
+  push:
+    branches: [refDev, deskDevlop]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.rule-theater.config.mjs'
+      - 'src/main/resources/static/js/rule-theater-3d.js'
+      - 'src/main/resources/static/js/rule-theater-3d.bundle.js'
+      - '.github/workflows/build-rule-theater.yml'
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.rule-theater.config.mjs'
+      - 'src/main/resources/static/js/rule-theater-3d.js'
+      - 'src/main/resources/static/js/rule-theater-3d.bundle.js'
+      - '.github/workflows/build-rule-theater.yml'
+  workflow_dispatch:
+
+# CIは検証専用。GitHub Actionsからリポジトリへの書き込みは行わない。
+permissions:
+  contents: read
+
+concurrency:
+  group: rule-theater-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout triggering commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install exactly locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build browser ES module
+        run: npm run build:3d
+      - name: Verify deployed bundle is self-contained
+        run: |
+          test -s src/main/resources/static/js/rule-theater-3d.bundle.js
+          node --input-type=module --check < src/main/resources/static/js/rule-theater-3d.bundle.js
+          if grep -q "from './vendor/three.module.js'" src/main/resources/static/js/rule-theater-3d.bundle.js; then
+            echo "Unexpected legacy vendor import"; exit 1
+          fi
+      - name: Reject stale or uncommitted build artifacts
+        run: |
+          git diff --exit-code -- package-lock.json src/main/resources/static/js/rule-theater-3d.bundle.js
+          git diff --cached --exit-code -- package-lock.json src/main/resources/static/js/rule-theater-3d.bundle.js

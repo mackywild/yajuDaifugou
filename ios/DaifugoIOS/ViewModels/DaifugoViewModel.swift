@@ -13,6 +13,8 @@ enum DaifugoScreen {
 }
 
 enum RuleCutInKind: Equatable {
+    case pass
+    case yajuSevenTransfer
     case jackBack
     case earlyShot
 }
@@ -38,6 +40,8 @@ final class DaifugoViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var infoMessage: String?
     @Published var ruleCutIns: [RuleCutInNotice] = []
+    @Published var multiplayerEventHistory: [String] = []
+    @Published var hasSavedSolo: Bool = false
 
     // CPU戦【ひとりでイク】設定
     @Published var cpuCount = 3
@@ -67,6 +71,7 @@ final class DaifugoViewModel: ObservableObject {
             serverURL = "https://yaju-daifugou.com"
         }
         playerName = defaults.string(forKey: "playerName") ?? ""
+        hasSavedSolo = defaults.string(forKey: "soloSaveToken.v1") != nil
     }
 
     func login() { action { try await self.loginImpl() } }
@@ -74,10 +79,16 @@ final class DaifugoViewModel: ObservableObject {
     func createRoom() { action { try await self.createRoomImpl() } }
     func joinRoom() { action { try await self.joinRoomImpl() } }
     func startCpuGame() { action { try await self.startCpuGameImpl() } }
+    func updateRoomRules(_ settings: RuleSettingsDTO) {
+        action { try await self.updateRoomRulesImpl(settings) }
+    }
+    func prepareRematch() { action { try await self.prepareRematchImpl() } }
     func startGame() { action { try await self.startGameImpl() } }
     func playSelected() { action { try await self.playSelectedImpl() } }
     func pass() { action { try await self.passImpl() } }
     func leaveRoom() { action { try await self.leaveRoomImpl() } }
+    func resumeSolo() { action { try await self.resumeSoloImpl() } }
+    func discardSolo() { action { try await self.discardSoloImpl() } }
 
     func dismissRuleCutIn(_ id: Int64) {
         ruleCutIns.removeAll { $0.id == id }
@@ -190,6 +201,9 @@ final class DaifugoViewModel: ObservableObject {
     }
 
     private func startCpuGameImpl() async throws {
+        guard !hasSavedSolo else {
+            throw APIError(message: "中断中のCPU戦があります。再開か削除を選んでください", statusCode: nil)
+        }
         let name = try validatedPlayerName()
         guard (1...7).contains(cpuCount) else {
             throw APIError(message: "CPU人数は1〜7人で指定してください", statusCode: nil)
@@ -215,6 +229,9 @@ final class DaifugoViewModel: ObservableObject {
             forbiddenFinish: ruleForbiddenFinish
         )
         let state = try await api.createCpuGame(request: request)
+        let checkpoint = try await api.checkpointSolo()
+        defaults.set(checkpoint.token, forKey: "soloSaveToken.v1")
+        hasSavedSolo = true
         savePlayerName(name)
         lastHandledEventId = 0
         roomId = state.roomId
@@ -222,6 +239,27 @@ final class DaifugoViewModel: ObservableObject {
         selectedCardIndices.removeAll()
         applyGameState(state)
         startRealtime(roomId: state.roomId)
+    }
+
+    private func updateRoomRulesImpl(_ settings: RuleSettingsDTO) async throws {
+        guard let gameState, gameState.host, !gameState.started,
+              gameState.gameMode == "MULTIPLAYER" ||
+                  gameState.gameMode == "MULTI_YAJU_CHALLENGE" else {
+            throw APIError(message: "ルール変更は待機中のホストのみ可能です", statusCode: nil)
+        }
+        if settings.yajuRule && !settings.eightCut {
+            throw APIError(message: "野獣ルールには8切りが必須です", statusCode: nil)
+        }
+        applyGameState(try await api.changeRoomRules(roomId: requireRoomId(), rules: settings))
+        infoMessage = "対戦ルールを変更しました"
+    }
+
+    private func prepareRematchImpl() async throws {
+        guard let gameState, gameState.finished, gameState.host,
+              gameState.gameMode == "MULTIPLAYER" || gameState.gameMode == "MULTI_YAJU_CHALLENGE" else {
+            throw APIError(message: "再戦は終了後にホストのみ操作できます", statusCode: nil)
+        }
+        applyGameState(try await api.rematch(roomId: requireRoomId()))
     }
 
     private func startGameImpl() async throws {
@@ -263,7 +301,14 @@ final class DaifugoViewModel: ObservableObject {
 
     private func leaveRoomImpl() async throws {
         let roomId = try requireRoomId()
-        try await api.leave(roomId: roomId)
+        if let gameState, (gameState.gameMode == "CPU" || gameState.gameMode == "YAJU_CHALLENGE"),
+           !gameState.finished {
+            let checkpoint = try await api.suspendSolo()
+            defaults.set(checkpoint.token, forKey: "soloSaveToken.v1")
+            hasSavedSolo = true
+        } else {
+            try await api.leave(roomId: roomId)
+        }
         stopRealtime()
         lastHandledEventId = 0
         self.roomId = nil
@@ -272,7 +317,30 @@ final class DaifugoViewModel: ObservableObject {
         selectedCardIndices.removeAll()
         socketConnected = false
         screen = .mainMenu
-        infoMessage = "対戦を終了しました"
+        infoMessage = hasSavedSolo ? "CPU戦を中断保存しました" : "対戦を終了しました"
+    }
+
+    private func resumeSoloImpl() async throws {
+        guard let token = defaults.string(forKey: "soloSaveToken.v1") else {
+            throw APIError(message: "保存されたCPU戦がありません", statusCode: nil)
+        }
+        let state = try await api.resumeSolo(token: token)
+        stopRealtime()
+        roomId = state.roomId
+        roomIdInput = state.roomId
+        selectedCardIndices.removeAll()
+        lastHandledEventId = state.events.map(\.id).max() ?? 0
+        gameState = state
+        applyGameState(state)
+        // CPU戦はプレイヤー操作後にREST状態を取得する。再開時も同期を維持。
+        startRealtime(roomId: state.roomId)
+    }
+
+    private func discardSoloImpl() async throws {
+        guard let token = defaults.string(forKey: "soloSaveToken.v1") else { return }
+        try await api.discardSolo(token: token)
+        defaults.removeObject(forKey: "soloSaveToken.v1")
+        hasSavedSolo = false
     }
 
     private func enterRoom(_ roomId: String) async throws {
@@ -337,13 +405,23 @@ final class DaifugoViewModel: ObservableObject {
     }
 
     private func applyGameState(_ next: GameStateDTO) {
-        processGameEvents(next)
+        // 再戦でイベント採番が1から再開するため、以前のイベントIDを引き継がない。
         let previous = gameState
+        if previous?.matchId != next.matchId {
+            lastHandledEventId = 0
+            ruleCutIns.removeAll()
+            multiplayerEventHistory.removeAll()
+        }
+        processGameEvents(next)
         let turnChanged = previous?.currentPlayerId != next.currentPlayerId
         let handChanged = previous?.selfPlayer?.hand != next.selfPlayer?.hand
         if turnChanged || handChanged { selectedCardIndices.removeAll() }
 
         gameState = next
+        if next.finished && (next.gameMode == "CPU" || next.gameMode == "YAJU_CHALLENGE") {
+            defaults.removeObject(forKey: "soloSaveToken.v1")
+            hasSavedSolo = false
+        }
         roomId = next.roomId
         if next.finished { screen = .result }
         else if next.started { screen = .game }
@@ -357,8 +435,23 @@ final class DaifugoViewModel: ObservableObject {
             switch event.type {
             case "YAJU_AVAILABLE":
                 audio.play(.yajuAvailable)
+            case "YAJU_SEVEN_TRANSFER":
+                audio.play(.yajuAvailable)
+                ruleCutIns.append(RuleCutInNotice(
+                    id: event.id, kind: .yajuSevenTransfer, playerName: event.playerName
+                ))
+                multiplayerEventHistory.insert(
+                    "\(event.playerName)：野獣確定", at: 0
+                )
+                multiplayerEventHistory = Array(multiplayerEventHistory.prefix(12))
             case "YAJU_SUCCESS":
                 audio.play(.yajuSuccess)
+            case "PASS":
+                multiplayerEventHistory.insert("\(event.playerName)：PASS", at: 0)
+                multiplayerEventHistory = Array(multiplayerEventHistory.prefix(12))
+                if !state.players.contains(where: { $0.playerId == event.playerId && $0.isSelf }) {
+                    ruleCutIns.append(RuleCutInNotice(id: event.id, kind: .pass, playerName: event.playerName))
+                }
             case "JACK_BACK":
                 ruleCutIns.append(RuleCutInNotice(id: event.id, kind: .jackBack, playerName: event.playerName))
             case "EARLY_SHOT":

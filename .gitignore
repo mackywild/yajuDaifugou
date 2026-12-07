@@ -23,3 +23,7 @@ ios/DerivedData/
 tools/ml/ngod_selfplay.csv
 tools/ml/test.csv
 tools/ml/tmp.csv
+
+# Rule theater npm / Vite development dependencies (the deployed ES bundle is tracked)
+node_modules/
+*.tsbuildinfo

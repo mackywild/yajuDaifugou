@@ -1,0 +1,19 @@
+{
+  "name": "yaju-daifugo-rule-theater",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Build-only dependency management for the Three.js rule theater; Spring Boot remains the runtime.",
+  "scripts": {
+    "build:3d": "vite build --config vite.rule-theater.config.mjs",
+    "check:3d": "node --test tests/rule-theater.test.cjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

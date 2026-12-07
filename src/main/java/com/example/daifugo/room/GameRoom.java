@@ -4,6 +4,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.security.SecureRandom;
 
 import com.example.daifugo.game.config.GameLimits;
 import com.example.daifugo.game.domain.GameState;
@@ -30,13 +34,19 @@ public class GameRoom {
     private final GameMode gameMode;
 
     /** この対戦で使用するルール設定 */
-    private final GameRuleSettings ruleSettings;
+    private GameRuleSettings ruleSettings;
 
     /** ゲームの現在状態 */
     private GameState gameState;
 
     /** ゲーム進行処理 */
     private GameEngine gameEngine;
+
+    /** 部屋IDと独立した現在の対戦ID。再戦するたびに発行する。 */
+    private String matchId;
+
+    /** 同じ部屋で終了した対戦のサーバー確定結果。再戦後の戦績復元に使用。 */
+    private final Map<String, List<CompletedMatchResult>> completedMatches = new LinkedHashMap<>();
 
     /** ゲーム開始済みか */
     private boolean started;
@@ -90,6 +100,26 @@ public class GameRoom {
 
     public GameRuleSettings getRuleSettings() {
         return ruleSettings;
+    }
+
+    /**
+     * ゲーム開始前のマルチ部屋だけ設定変更可能。
+     * 部屋のロックとホスト本人の判定はサービス側で行う。
+     */
+    public void changeRuleSettings(GameRuleSettings settings) {
+        Objects.requireNonNull(settings, "settings must not be null");
+        if (gameMode != GameMode.MULTIPLAYER && gameMode != GameMode.MULTI_YAJU_CHALLENGE) {
+            throw new IllegalStateException("マルチ部屋のみルール変更できます");
+        }
+        if (started) {
+            throw new IllegalStateException("対戦開始後はルールを変更できません");
+        }
+        if (gameMode == GameMode.MULTI_YAJU_CHALLENGE
+                && (!settings.yajuRule() || !settings.eightCut())) {
+            throw new IllegalArgumentException("全員野獣チャレンジは野獣ルールと8切りが必須です");
+        }
+        this.ruleSettings = settings;
+        touch();
     }
 
     /**
@@ -236,6 +266,26 @@ public class GameRoom {
     }
 
     /**
+     * 待機中の進行順を入れ替える。ホスト権限はシャッフル対象外で固定される。
+     * ホスト認証と同期処理はGameRoomServiceで実行する。
+     */
+    public void shufflePlayerOrder(SecureRandom random) {
+        Objects.requireNonNull(random, "random must not be null");
+        if (started) {
+            throw new IllegalStateException("ゲーム開始後は順番をシャッフルできません");
+        }
+        if (players.size() < 2) {
+            throw new IllegalStateException("シャッフルには2人以上必要です");
+        }
+        List<Player> previous = new ArrayList<>(players);
+        Collections.shuffle(players, random);
+        if (players.equals(previous)) {
+            Collections.rotate(players, 1);
+        }
+        touch();
+    }
+
+    /**
      * ゲームを開始する。
      *
      * ゲーム状態とゲームエンジンを設定し、
@@ -264,10 +314,112 @@ public class GameRoom {
                 "gameEngine must not be null"
         );
 
+        this.matchId = UUID.randomUUID().toString();
         this.started = true;
         touch();
     }
 
+
+    /** サーバー内の永続チェックポイントからCPU戦を復元する。マルチでは使用しない。 */
+    public void restoreCpuGame(
+            com.example.daifugo.game.save.SoloGameSnapshot snapshot,
+            GameEngine restoredEngine) {
+        if (gameMode != com.example.daifugo.game.mode.GameMode.CPU
+                && gameMode != com.example.daifugo.game.mode.GameMode.YAJU_CHALLENGE) {
+            throw new IllegalStateException("CPU戦のみ復元できます");
+        }
+        if (started || !snapshot.roomId().equals(roomId) || !snapshot.rules().equals(ruleSettings)) {
+            throw new IllegalStateException("保存データと部屋の情報が一致しません");
+        }
+        if (!snapshot.state().getPlayers().stream()
+                .map(Player::getId)
+                .toList().equals(players.stream().map(Player::getId).toList())) {
+            throw new IllegalStateException("プレイヤー構成が一致しません");
+        }
+        gameState = snapshot.state();
+        gameEngine = Objects.requireNonNull(restoredEngine);
+        matchId = snapshot.matchId();
+        started = true;
+        touch();
+    }
+
+    /** 現在の対戦に固有のID（待機中はnull）。 */
+    public String getMatchId() {
+        return matchId;
+    }
+
+    /** サーバーで確定した本人別の試合結果。 */
+    public record CompletedMatchResult(
+            String matchId, String playerId, int rank, int playerCount, boolean yajuTarget,
+            boolean yajuSuccess, boolean challenge) {}
+
+    /** 試合を終えた本人の過去の結果だけを取り出す。 */
+    public List<CompletedMatchResult> getCompletedMatchesFor(String playerId) {
+        return completedMatches.values().stream()
+                .flatMap(List::stream)
+                .filter(result -> result.playerId().equals(playerId))
+                .toList();
+    }
+
+    /** 戦績保存用に終了済み試合の結果を解決する。 */
+    public CompletedMatchResult getCompletedMatchResult(String id, String playerId) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("試合IDが不正です");
+        }
+        if (id.equals(matchId) && isFinished()) {
+            return resultFor(gameState, id, playerId);
+        }
+        return completedMatches.getOrDefault(id, List.of()).stream()
+                .filter(record -> record.playerId().equals(playerId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("指定された試合の結果が存在しません"));
+    }
+
+    private CompletedMatchResult resultFor(GameState state, String id, String playerId) {
+        Player player = state.getPlayers().stream()
+                .filter(candidate -> candidate.getId().equals(playerId) && !candidate.isCpu())
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("対戦参加者ではありません"));
+        if (player.getRank() == null) {
+            throw new IllegalStateException("順位が確定していません");
+        }
+        return new CompletedMatchResult(id, player.getId(), player.getRank(),
+                state.getPlayers().size(), player.isYajuTarget(),
+                player.getYajuStatus() == com.example.daifugo.game.domain.YajuStatus.COMPLETED,
+                gameMode == GameMode.YAJU_CHALLENGE
+                        || gameMode == GameMode.MULTI_YAJU_CHALLENGE);
+    }
+
+    /**
+     * 同じ参加者・部屋・ホストで待機状態に戻す。
+     * 終了済み試合の順位を保存し、全員の手札・パス・順位を新しいPlayerへ置き換える。
+     */
+    public void prepareRematch() {
+        if (gameMode != GameMode.MULTIPLAYER && gameMode != GameMode.MULTI_YAJU_CHALLENGE) {
+            throw new IllegalStateException("再戦待機はマルチプレイのみ対応しています");
+        }
+        if (!isFinished()) {
+            throw new IllegalStateException("対戦終了後のみ次の試合を準備できます");
+        }
+        List<CompletedMatchResult> completed = gameState.getPlayers().stream()
+                .filter(player -> !player.isCpu())
+                .map(player -> resultFor(gameState, matchId, player.getId()))
+                .toList();
+        completedMatches.put(matchId, completed);
+
+        List<Player> freshPlayers = players.stream().map(player ->
+                player.isCpu()
+                        ? Player.cpu(player.getId(), player.getName(), player.getCpuDifficulty())
+                        : new Player(player.getId(), player.getName())
+        ).toList();
+        players.clear();
+        players.addAll(freshPlayers);
+        gameState = null;
+        gameEngine = null;
+        matchId = null;
+        started = false;
+        touch();
+    }
 
     /**
      * ゲームが終了済みか判定する。

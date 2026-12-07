@@ -90,6 +90,39 @@ final class DaifugoAPIClient {
         )
     }
 
+    /** CPU戦のみ。再開トークンは本人のUserDefaultsに保存する。 */
+    func checkpointSolo() async throws -> SoloCheckpointToken {
+        try await perform(
+            path: "/api/rooms/solo/checkpoint",
+            method: "POST",
+            body: EmptyBody()
+        )
+    }
+
+    func suspendSolo() async throws -> SoloCheckpointToken {
+        try await perform(
+            path: "/api/rooms/solo/suspend",
+            method: "POST",
+            body: EmptyBody()
+        )
+    }
+
+    func resumeSolo(token: String) async throws -> GameStateDTO {
+        try await perform(
+            path: "/api/rooms/solo/resume",
+            method: "POST",
+            body: SoloCheckpointToken(token: token)
+        )
+    }
+
+    func discardSolo(token: String) async throws {
+        let _: EmptyResponse = try await perform(
+            path: "/api/rooms/solo/discard",
+            method: "POST",
+            body: SoloCheckpointToken(token: token)
+        )
+    }
+
     func joinRoom(roomId: String, playerName: String) async throws -> JoinResponse {
         try await perform(
             path: "/api/rooms/\(escapePath(roomId))/join",
@@ -105,6 +138,24 @@ final class DaifugoAPIClient {
     func start(roomId: String) async throws -> GameStateDTO {
         try await perform(
             path: "/api/rooms/\(escapePath(roomId))/start",
+            method: "POST",
+            body: EmptyBody()
+        )
+    }
+
+    /// 待機中のマルチ部屋のルールをホストが更新する。
+    func changeRoomRules(roomId: String, rules: RuleSettingsDTO) async throws -> GameStateDTO {
+        try await perform(
+            path: "/api/rooms/\(escapePath(roomId))/rules",
+            method: "POST",
+            body: rules
+        )
+    }
+
+    /// 終了したマルチ部屋を維持し、次の試合の待機状態に戻す。
+    func rematch(roomId: String) async throws -> GameStateDTO {
+        try await perform(
+            path: "/api/rooms/\(escapePath(roomId))/rematch",
             method: "POST",
             body: EmptyBody()
         )
@@ -271,6 +322,10 @@ final class DaifugoAPIClient {
         value.trimmingCharacters(in: .whitespacesAndNewlines)
             .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value
     }
+}
+
+struct SoloCheckpointToken: Codable {
+    let token: String
 }
 
 private struct EmptyBody: Encodable {}

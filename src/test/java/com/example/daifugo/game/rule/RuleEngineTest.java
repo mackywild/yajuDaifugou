@@ -75,6 +75,40 @@ public class RuleEngineTest {
         assertFalse(result.shouldClearField());
     }
 
+    @Test
+    void 革命中のJバックでもイベントは必ず発行される() {
+        RuleEngine engine = new RuleEngine(List.of(new JackBackRule()));
+        GameState state = createState();
+        Player player = state.getPlayers().get(0);
+        state.toggleRevolution();
+        assertTrue(state.isRevolution());
+
+        CardCombination jack = CardCombination.of(List.of(new Card(Mark.SPADE, Rank.JACK)));
+        engine.applyRules(state, player, null, jack);
+
+        assertTrue(state.isJackBack(), "革命中でもJバック状態は成立する");
+        assertFalse(state.isStrengthReversed(), "革命とJバックの強弱反転は相殺する");
+        assertEquals(1, state.getEvents().stream()
+            .filter(e -> e.type() == com.example.daifugo.game.domain.GameEventType.JACK_BACK)
+            .count(), "相殺されても演出用イベントを必ず発行する");
+        assertFalse(state.isEarlyShotArmPending(), "相殺中の早漏判定は予約しない");
+    }
+
+    @Test
+    void 通常時のJバックもイベントを発行する() {
+        RuleEngine engine = new RuleEngine(List.of(new JackBackRule()));
+        GameState state = createState();
+        Player player = state.getPlayers().get(0);
+        CardCombination jack = CardCombination.of(List.of(new Card(Mark.SPADE, Rank.JACK)));
+        engine.applyRules(state, player, null, jack);
+
+        assertTrue(state.isJackBack());
+        assertTrue(state.isStrengthReversed());
+        assertTrue(state.isEarlyShotArmPending());
+        assertEquals(com.example.daifugo.game.domain.GameEventType.JACK_BACK,
+            state.getEvents().get(0).type());
+    }
+
     private GameState createState() {
         return new GameState(List.of(
             new Player("p1", "A"),

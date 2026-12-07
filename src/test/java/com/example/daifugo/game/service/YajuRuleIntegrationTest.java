@@ -159,9 +159,12 @@ class YajuRuleIntegrationTest {
         assertEquals(1, source.countRank(Rank.TEN));
         assertEquals(YajuStatus.ACTIVE, source.getYajuStatus());
         assertEquals(YajuStatus.ACTIVE, target.getYajuStatus());
-        assertEquals(2, state.getEvents().stream()
+        assertEquals(1, state.getEvents().stream()
                 .filter(event -> event.type() == GameEventType.YAJU_AVAILABLE)
-                .count());
+                .count(), "配牌時に元の対象者が確定");
+        assertEquals(1, state.getEvents().stream()
+                .filter(event -> event.type() == GameEventType.YAJU_SEVEN_TRANSFER)
+                .count(), "受け手は7渡しを原因とした専用イベントで確定");
     }
 
     /** 野獣対象者が最後の8を7渡しして対象解除することはできないこと。 */

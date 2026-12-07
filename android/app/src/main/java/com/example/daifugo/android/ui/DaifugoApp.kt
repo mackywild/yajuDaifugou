@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -179,16 +180,20 @@ fun DaifugoApp(viewModel: DaifugoViewModel) {
     val menuBgmActive = state.screen != DaifugoScreen.GAME &&
         state.screen != DaifugoScreen.RESULT
 
-    LaunchedEffect(menuBgmActive) {
-        if (menuBgmActive) {
+    LaunchedEffect(state.bgmVolume) {
+        YajuAudioPlayer.setBgmVolume(state.bgmVolume)
+    }
+
+    LaunchedEffect(menuBgmActive, state.bgmEnabled) {
+        if (menuBgmActive && state.bgmEnabled) {
             YajuAudioPlayer.startMenuBgm(context)
         } else {
             YajuAudioPlayer.stopMenuBgm()
         }
     }
 
-    LaunchedEffect(yajuBgmActive) {
-        if (yajuBgmActive) {
+    LaunchedEffect(yajuBgmActive, state.bgmEnabled) {
+        if (yajuBgmActive && state.bgmEnabled) {
             YajuAudioPlayer.startBgm(context)
         } else {
             YajuAudioPlayer.stopBgm()
@@ -280,12 +285,7 @@ fun DaifugoApp(viewModel: DaifugoViewModel) {
                             )
                             DaifugoScreen.COLLECTION -> CollectionScreen(state, viewModel)
                             DaifugoScreen.PRESENT_BOX -> PresentBoxScreen(state, viewModel)
-                            DaifugoScreen.SETTINGS -> MenuPlaceholderScreen(
-                                title = "SYSTEM",
-                                subtitle = "設定",
-                                description = "BGM・SE・演出などを設定する。",
-                                onBack = viewModel::backToMenu,
-                            )
+                            DaifugoScreen.SETTINGS -> BgmSettingsScreen(state, viewModel)
                             DaifugoScreen.ROOM -> RoomScreen(state, viewModel)
                             DaifugoScreen.GAME -> GameScreen(state, viewModel)
                             DaifugoScreen.RESULT -> ResultScreen(state, viewModel)
@@ -865,6 +865,21 @@ private fun MainMenuScreen(
                 )
             }
 
+            if (state.hasSavedSolo) {
+                item {
+                    CasinoPanel(title = "SAVED SOLO GAME") {
+                        Text("中断中のCPU戦があります", color = Color.White, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = viewModel::resumeSavedSolo,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("続きから再開 ▶", fontWeight = FontWeight.Black) }
+                        OutlinedButton(
+                            onClick = viewModel::discardSavedSolo,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("保存データを削除") }
+                    }
+                }
+            }
             item { PremiumSectionTitle("MAIN PLAY", "CHOOSE YOUR TABLE") }
 
             item {
@@ -2696,6 +2711,11 @@ private fun RoomScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
     val pcInviteUrl = state.serverUrl.trimEnd('/') + "/?room=" + game.roomId
     val allYaju = game.gameMode == "MULTI_YAJU_CHALLENGE"
     val roomCapacity = if (allYaju) 4 else GameLimits.MAX_PLAYER_COUNT
+    var editingRules by remember(game.roomId) { mutableStateOf(false) }
+    var ruleDraft by remember(game.roomId) { mutableStateOf(game.ruleSettings) }
+    LaunchedEffect(game.ruleSettings, editingRules) {
+        if (!editingRules) ruleDraft = game.ruleSettings
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -2788,6 +2808,77 @@ private fun RoomScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
             }
         }
         item {
+            CasinoPanel(title = "対戦ルール") {
+                Text(
+                    "ジョーカー ${game.ruleSettings.jokerCount}枚 / " +
+                        listOf(
+                            "革命" to game.ruleSettings.revolution,
+                            "8切り" to game.ruleSettings.eightCut,
+                            "マーク縛り" to game.ruleSettings.markLock,
+                            "7渡し" to game.ruleSettings.sevenTransfer,
+                            "野獣ルール" to game.ruleSettings.yajuRule,
+                            "Jバック" to game.ruleSettings.jackBack,
+                            "禁止上がり" to game.ruleSettings.forbiddenFinish,
+                        ).joinToString(" / ") { (label, enabled) ->
+                            "$label ${if (enabled) "ON" else "OFF"}"
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (game.host) {
+                    OutlinedButton(
+                        onClick = { editingRules = !editingRules },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (editingRules) "編集を閉じる" else "⚙ ルールを変更する") }
+                    if (editingRules) {
+                        PremiumChoiceRow(
+                            title = "JOKER",
+                            values = listOf(0, 1, 2),
+                            selected = ruleDraft.jokerCount,
+                            onSelect = { ruleDraft = ruleDraft.copy(jokerCount = it) },
+                            label = { "$it 枚" },
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            PremiumRuleToggle("革命", ruleDraft.revolution,
+                                { ruleDraft = ruleDraft.copy(revolution = it) })
+                            PremiumRuleToggle("8切り", ruleDraft.eightCut,
+                                { ruleDraft = ruleDraft.copy(eightCut = it) },
+                                enabled = !ruleDraft.yajuRule && !allYaju)
+                            PremiumRuleToggle("マーク縛り", ruleDraft.markLock,
+                                { ruleDraft = ruleDraft.copy(markLock = it) })
+                            PremiumRuleToggle("7渡し", ruleDraft.sevenTransfer,
+                                { ruleDraft = ruleDraft.copy(sevenTransfer = it) })
+                            PremiumRuleToggle("野獣ルール", ruleDraft.yajuRule,
+                                { enabled ->
+                                    ruleDraft = ruleDraft.copy(
+                                        yajuRule = enabled,
+                                        eightCut = if (enabled) true else ruleDraft.eightCut,
+                                    )
+                                }, enabled = !allYaju)
+                            PremiumRuleToggle("Jバック", ruleDraft.jackBack,
+                                { ruleDraft = ruleDraft.copy(jackBack = it) })
+                            PremiumRuleToggle("禁止上がり", ruleDraft.forbiddenFinish,
+                                { ruleDraft = ruleDraft.copy(forbiddenFinish = it) })
+                        }
+                        if (allYaju) {
+                            Text("全員野獣では野獣ルールと8切りが必須です",
+                                color = CasinoGold, fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.updateRoomRules(ruleDraft)
+                                editingRules = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("ルールを保存する") }
+                    }
+                } else {
+                    Text("ルール変更はオーナーのみ可能です",
+                        style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+        item {
             if (game.host) {
                 Button(
                     onClick = viewModel::startGame,
@@ -2830,6 +2921,49 @@ private fun PlayerLobbyRow(player: PlayerDto, seat: Int) {
         Column(modifier = Modifier.weight(1f)) {
             Text(player.playerName, fontWeight = FontWeight.Bold)
             Text(if (player.self) "あなた" else "準備完了", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun BgmVolumeControl(state: DaifugoUiState, viewModel: DaifugoViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("BGM", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Switch(checked = state.bgmEnabled, onCheckedChange = viewModel::setBgmEnabled)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("音量", style = MaterialTheme.typography.labelMedium)
+            Slider(
+                value = state.bgmVolume.toFloat(),
+                onValueChange = { viewModel.setBgmVolume(it.toInt()) },
+                valueRange = 0f..100f,
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            )
+            Text("${state.bgmVolume}%", fontWeight = FontWeight.Bold, color = CasinoGold)
+        }
+        Text("BGMのみ調整します。効果音には影響しません。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun BgmSettingsScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            TextButton(onClick = viewModel::backToMenu) { Text("‹ BACK") }
+            Text("BGM設定", style = MaterialTheme.typography.headlineMedium)
+        }
+        item {
+            CasinoPanel(title = "サウンド設定") {
+                BgmVolumeControl(state, viewModel)
+            }
         }
     }
 }
@@ -2905,6 +3039,29 @@ private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                                 letterSpacing = 1.5.sp,
                             )
                         }
+                    }
+                }
+
+                if (game.isLocalCpuGame) {
+                    item {
+                        OutlinedButton(
+                            onClick = viewModel::leaveRoom,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("保存してメニューへ戻る") }
+                    }
+                }
+                item { TurnOrderStrip(game) }
+
+                item {
+                    var bgmSettingsOpen by remember { mutableStateOf(false) }
+                    CasinoPanel(title = "♫ BGM設定") {
+                        OutlinedButton(
+                            onClick = { bgmSettingsOpen = !bgmSettingsOpen },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (bgmSettingsOpen) "閉じる" else "音量・再生設定を開く")
+                        }
+                        if (bgmSettingsOpen) BgmVolumeControl(state, viewModel)
                     }
                 }
 
@@ -3052,6 +3209,9 @@ private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
 
                 if (game.isLocalCpuGame && state.cpuActionHistory.isNotEmpty()) {
                     item { CpuActionHistoryCard(state.cpuActionHistory) }
+                }
+                if (!game.isLocalCpuGame && state.multiplayerEventHistory.isNotEmpty()) {
+                    item { CpuActionHistoryCard(state.multiplayerEventHistory) }
                 }
             }
 
@@ -3393,6 +3553,66 @@ private fun CpuTurnAnimationOverlay(
                                 compact = true,
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * サーバーから届く players の席順をそのまま表示。
+ * 順番は番号で固定し、現在手番・自分・上がり済みを見分けられるようにする。
+ */
+@Composable
+private fun TurnOrderStrip(game: GameStateDto) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            "TURN ORDER  /  進行順",
+            color = CasinoGold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+        )
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 2.dp),
+        ) {
+            itemsIndexed(game.players) { index, player ->
+                if (index > 0) {
+                    Text("→", color = CasinoGold, modifier = Modifier.padding(top = 8.dp))
+                }
+                val current = game.currentPlayerId == player.playerId
+                val finished = player.rank != null
+                Surface(
+                    shape = RoundedCornerShape(100.dp),
+                    color = if (current) Color(0xFF35401A) else Color(0xFF09140E),
+                    border = BorderStroke(
+                        if (current || player.self) 1.5.dp else 1.dp,
+                        if (current) CasinoGold
+                        else if (player.self) CasinoGold.copy(alpha = 0.6f)
+                        else Color.White.copy(alpha = 0.15f),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${index + 1}",
+                            color = CasinoGold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                        Text(
+                            player.playerName + if (player.self) " (自分)" else "",
+                            color = Color.White.copy(alpha = if (finished) 0.45f else 1f),
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (finished) Text("✓", color = CasinoGold, fontSize = 10.sp)
+                        else if (current) Text("●", color = CasinoGold, fontSize = 9.sp)
                     }
                 }
             }
@@ -4118,6 +4338,7 @@ private fun RuleCutInOverlay(
     val alpha = remember(cutIn.id) { Animatable(0f) }
     val isEarlyShot = cutIn.type == RuleCutInType.EARLY_SHOT
     val isEightCut = cutIn.type == RuleCutInType.EIGHT_CUT
+    val isPass = cutIn.type == RuleCutInType.PASS
 
     LaunchedEffect(cutIn.id) {
         alpha.animateTo(1f, tween(if (isEightCut) 80 else 120))
@@ -4125,6 +4346,7 @@ private fun RuleCutInOverlay(
         delay(
             when {
                 isEightCut -> 850
+                isPass -> 1_150
                 isEarlyShot -> 1_650
                 else -> 1_900
             }
@@ -4137,9 +4359,26 @@ private fun RuleCutInOverlay(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(110f)
-            .background(Color.Black.copy(alpha = 0.80f * alpha.value)),
+            .background(Color.Black.copy(alpha = if (isPass) 0.05f else 0.80f * alpha.value)),
         contentAlignment = Alignment.Center,
     ) {
+        if (isPass) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF2A090C).copy(alpha = 0.96f * alpha.value),
+                border = BorderStroke(1.dp, Color(0xFFE34C52).copy(alpha = 0.72f)),
+                shadowElevation = 12.dp,
+            ) {
+                Text(
+                    cutIn.playerName + "   PASS",
+                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp)
+                        .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+                    color = Color(0xFFFFB9BE),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Black,
+                )
+            }
+        } else {
         Canvas(Modifier.fillMaxSize()) {
             val accent = when {
                 isEightCut -> Color(0xFF72E5AC)
@@ -4207,6 +4446,7 @@ private fun RuleCutInOverlay(
                 fontWeight = FontWeight.Bold,
             )
         }
+        }
     }
 }
 
@@ -4266,15 +4506,19 @@ private fun YajuCutInOverlay(
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (!cutIn.fromSevenTransfer) {
+                Text(
+                    "YAJU CHANCE",
+                    color = Color(0xFFFFD56A),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 3.sp,
+                )
+            }
             Text(
-                "YAJU CHANCE",
-                color = Color(0xFFFFD56A),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 3.sp,
-            )
-            Text(
-                if (game?.gameMode == "MULTI_YAJU_CHALLENGE") "全員野獣" else "野獣上がり確定",
+                if (cutIn.fromSevenTransfer) "野獣確定"
+                else if (game?.gameMode == "MULTI_YAJU_CHALLENGE") "全員野獣"
+                else "野獣上がり確定",
                 color = Color.White,
                 fontSize = 38.sp,
                 fontWeight = FontWeight.Black,
@@ -4309,17 +4553,19 @@ private fun YajuCutInOverlay(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Surface(
-                color = Color(0xFFFFD56A),
-                shape = RoundedCornerShape(100.dp),
-            ) {
-                Text(
-                    "8  →  10",
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 9.dp),
-                    color = Color(0xFF241707),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
-                )
+            if (!cutIn.fromSevenTransfer) {
+                Surface(
+                    color = Color(0xFFFFD56A),
+                    shape = RoundedCornerShape(100.dp),
+                ) {
+                    Text(
+                        "8  →  10",
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 9.dp),
+                        color = Color(0xFF241707),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
             }
         }
     }
@@ -4404,6 +4650,27 @@ private fun ResultScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                 )
             }
 
+            if (!game.isLocalCpuGame
+                && (game.gameMode == "MULTIPLAYER" || game.gameMode == "MULTI_YAJU_CHALLENGE")) {
+                item {
+                    if (game.host) {
+                        Button(
+                            onClick = viewModel::prepareRematch,
+                            modifier = Modifier.fillMaxWidth().height(54.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CasinoGold,
+                                contentColor = Color(0xFF171006),
+                            ),
+                        ) {
+                            Text("同じ部屋で続ける ▶", fontWeight = FontWeight.Black)
+                        }
+                    } else {
+                        Text("部屋はそのままです。ホストの次の試合準備をお待ちください。",
+                            color = Color.White.copy(alpha = 0.72f))
+                    }
+                }
+            }
+
             item {
                 Button(
                     onClick = viewModel::leaveRoom,
@@ -4416,7 +4683,7 @@ private fun ResultScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                     ),
                 ) {
                     Text(
-                        "RETURN TO LOUNGE  ▶",
+                        "部屋から退出する",
                         fontWeight = FontWeight.Black,
                         letterSpacing = 1.3.sp,
                     )

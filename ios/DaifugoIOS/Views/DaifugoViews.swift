@@ -123,6 +123,21 @@ private struct MainMenuView: View {
                     Button("ログアウト", action: viewModel.logout)
                 }
 
+                if viewModel.hasSavedSolo {
+                    Panel("中断中のCPU戦") {
+                        VStack(spacing: 10) {
+                            Text("手札・手番・特殊ルールを保存しています")
+                                .font(.subheadline)
+                            Button("続きから再開 ▶", action: viewModel.resumeSolo)
+                                .fontWeight(.bold)
+                                .frame(maxWidth: .infinity)
+                                .buttonStyle(.borderedProminent)
+                            Button("保存データを削除", role: .destructive, action: viewModel.discardSolo)
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+
                 Button(action: viewModel.openMultiplayer) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("🌐 マルチプレイ").font(.title2.bold())
@@ -255,6 +270,38 @@ private struct LobbyView: View {
 
 private struct RoomView: View {
     @ObservedObject var viewModel: DaifugoViewModel
+    @State private var editingRules = false
+    @State private var draftJoker = 1
+    @State private var draftRevolution = true
+    @State private var draftEightCut = true
+    @State private var draftMarkLock = true
+    @State private var draftSevenTransfer = true
+    @State private var draftYaju = true
+    @State private var draftJackBack = true
+    @State private var draftForbiddenFinish = true
+
+    private func loadRules(_ rules: RuleSettingsDTO) {
+        draftJoker = rules.jokerCount
+        draftRevolution = rules.revolution
+        draftEightCut = rules.eightCut
+        draftMarkLock = rules.markLock
+        draftSevenTransfer = rules.sevenTransfer
+        draftYaju = rules.yajuRule
+        draftJackBack = rules.jackBack
+        draftForbiddenFinish = rules.forbiddenFinish
+    }
+
+    private func saveRules(allYaju: Bool) {
+        let rules = RuleSettingsDTO(
+            jokerCount: draftJoker, revolution: draftRevolution,
+            eightCut: allYaju || draftEightCut,
+            markLock: draftMarkLock, sevenTransfer: draftSevenTransfer,
+            yajuRule: allYaju || draftYaju, jackBack: draftJackBack,
+            forbiddenFinish: draftForbiddenFinish
+        )
+        viewModel.updateRoomRules(rules)
+        editingRules = false
+    }
 
     var body: some View {
         if let game = viewModel.gameState {
@@ -283,6 +330,59 @@ private struct RoomView: View {
                             if index < game.players.count - 1 { Divider() }
                         }
                     }
+                    Panel("対戦ルール") {
+                        Text("ジョーカー \(game.ruleSettings.jokerCount)枚")
+                            .font(.subheadline.bold())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("革命 \(game.ruleSettings.revolution ? "ON" : "OFF") / 8切り \(game.ruleSettings.eightCut ? "ON" : "OFF")")
+                            Text("マーク縛り \(game.ruleSettings.markLock ? "ON" : "OFF") / 7渡し \(game.ruleSettings.sevenTransfer ? "ON" : "OFF")")
+                            Text("野獣ルール \(game.ruleSettings.yajuRule ? "ON" : "OFF") / Jバック \(game.ruleSettings.jackBack ? "ON" : "OFF")")
+                            Text("禁止上がり \(game.ruleSettings.forbiddenFinish ? "ON" : "OFF")")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+
+                        if game.host {
+                            Button(editingRules ? "編集を閉じる" : "⚙ ルールを変更する") {
+                                if !editingRules { loadRules(game.ruleSettings) }
+                                editingRules.toggle()
+                            }
+                            .buttonStyle(.bordered)
+
+                            if editingRules {
+                                Picker("ジョーカー", selection: $draftJoker) {
+                                    ForEach(0...2, id: \.self) { count in
+                                        Text("\(count)枚").tag(count)
+                                    }
+                                }.pickerStyle(.segmented)
+                                Toggle("革命", isOn: $draftRevolution)
+                                Toggle("8切り", isOn: $draftEightCut)
+                                    .disabled(draftYaju || game.gameMode == "MULTI_YAJU_CHALLENGE")
+                                Toggle("マーク縛り", isOn: $draftMarkLock)
+                                Toggle("7渡し", isOn: $draftSevenTransfer)
+                                Toggle("野獣ルール", isOn: Binding(
+                                    get: { draftYaju },
+                                    set: { enabled in
+                                        draftYaju = enabled
+                                        if enabled { draftEightCut = true }
+                                    }
+                                ))
+                                .disabled(game.gameMode == "MULTI_YAJU_CHALLENGE")
+                                Toggle("Jバック", isOn: $draftJackBack)
+                                Toggle("禁止上がり", isOn: $draftForbiddenFinish)
+                                if game.gameMode == "MULTI_YAJU_CHALLENGE" {
+                                    Text("全員野獣チャレンジは8切りと野獣ルールが必須です。")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Button("ルールを保存する") {
+                                    saveRules(allYaju: game.gameMode == "MULTI_YAJU_CHALLENGE")
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        } else {
+                            Text("ルール変更はオーナーのみ可能です")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     if game.host {
                         Button(game.players.count >= 2 ? "ゲームを開始する" : "あと1人必要です", action: viewModel.startGame)
                             .disabled(game.players.count < 2)
@@ -305,8 +405,26 @@ private struct GameView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: 14) {
+                        if game.gameMode == "CPU" || game.gameMode == "YAJU_CHALLENGE" {
+                            Button("保存してメニューへ戻る", action: viewModel.leaveRoom)
+                                .buttonStyle(.bordered)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        TurnOrderView(game: game)
                         OpponentsView(game: game)
                         TableView(game: game)
+                        if !viewModel.multiplayerEventHistory.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("PLAY LOG").font(.caption.bold()).foregroundStyle(casinoGold)
+                                ForEach(Array(viewModel.multiplayerEventHistory.prefix(6).enumerated()),
+                                        id: \.offset) { _, entry in
+                                    Text(entry).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.black.opacity(0.08))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
                         if game.isMySevenTransfer {
                             Text("7渡し：\(game.sevenTransferTarget?.playerName ?? "隣")へ \(game.sevenTransfer.cardCount)枚選択")
                                 .font(.headline).foregroundStyle(casinoGold)
@@ -384,6 +502,53 @@ private struct MyTurnPopup: View {
             }
             if !Task.isCancelled { visibleKey = nil }
         }
+    }
+}
+
+/** 席順を番号・矢印・手番状態で可視化。手札枚数や順位に左右されず席順は不変。 */
+private struct TurnOrderView: View {
+    let game: GameStateDTO
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("TURN ORDER / 進行順")
+                .font(.caption2.bold())
+                .foregroundStyle(casinoGold)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(Array(game.players.enumerated()), id: \.element.id) { index, player in
+                        if index > 0 {
+                            Text("→").font(.caption).foregroundStyle(casinoGold)
+                        }
+                        HStack(spacing: 5) {
+                            Text("\(index + 1)")
+                                .font(.caption.bold())
+                                .foregroundStyle(casinoGold)
+                            Text(player.playerName + (player.isSelf ? " (自分)" : ""))
+                                .font(.caption)
+                                .lineLimit(1)
+                            if player.rank != nil {
+                                Text("✓").font(.caption2).foregroundStyle(casinoGold)
+                            } else if player.playerId == game.currentPlayerId {
+                                Text("●").font(.caption2).foregroundStyle(casinoGold)
+                            }
+                        }
+                        .foregroundStyle(player.rank == nil ? Color.white : Color.white.opacity(0.48))
+                        .padding(.horizontal, 9).padding(.vertical, 6)
+                        .background(player.playerId == game.currentPlayerId
+                            ? Color(red: 0.22, green: 0.25, blue: 0.1)
+                            : Color(red: 0.04, green: 0.08, blue: 0.06))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(
+                            player.playerId == game.currentPlayerId ? casinoGold
+                                : player.isSelf ? casinoGold.opacity(0.65) : Color.white.opacity(0.14),
+                            lineWidth: 1
+                        ))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -494,8 +659,17 @@ private struct ResultView: View {
                             Divider()
                         }
                     }
-                    Button("メインメニューへ戻る", action: viewModel.leaveRoom)
-                        .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                    if game.gameMode == "MULTIPLAYER" || game.gameMode == "MULTI_YAJU_CHALLENGE" {
+                        if game.host {
+                            Button("同じ部屋で続ける", action: viewModel.prepareRematch)
+                                .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                        } else {
+                            Text("部屋は維持されています。ホストの次の試合準備をお待ちください。")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    Button("部屋から退出する", action: viewModel.leaveRoom)
+                        .frame(maxWidth: .infinity).buttonStyle(.bordered)
                 }.padding(20)
             }
         }
@@ -587,13 +761,27 @@ private struct RuleCutInOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.82).ignoresSafeArea()
+            Color.black.opacity(cutIn.kind == .pass ? 0.04 : 0.82).ignoresSafeArea()
+            if cutIn.kind == .pass {
+                Text(cutIn.playerName + "   PASS")
+                    .font(.system(size: 24, weight: .black))
+                    .foregroundStyle(Color(red: 1, green: 0.73, blue: 0.75))
+                    .padding(.horizontal, 28).padding(.vertical, 16)
+                    .background(Color(red: 0.16, green: 0.035, blue: 0.05))
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18)
+                        .stroke(Color(red: 0.89, green: 0.30, blue: 0.33), lineWidth: 1))
+                    .transition(.scale.combined(with: .opacity))
+            } else {
             VStack(spacing: 12) {
-                Text(cutIn.kind == .earlyShot ? "早漏" : "J BACK")
-                    .font(.headline)
-                    .fontWeight(.black)
-                    .foregroundStyle(cutIn.kind == .earlyShot ? Color.red : Color.purple)
-                Text(cutIn.kind == .earlyShot ? "早すぎるッ！" : "バック気持ちいい")
+                if cutIn.kind != .yajuSevenTransfer {
+                    Text(cutIn.kind == .earlyShot ? "早漏" : "J BACK")
+                        .font(.headline)
+                        .fontWeight(.black)
+                        .foregroundStyle(cutIn.kind == .earlyShot ? Color.red : Color.purple)
+                }
+                Text(cutIn.kind == .yajuSevenTransfer ? "野獣確定"
+                     : cutIn.kind == .earlyShot ? "早すぎるッ！" : "バック気持ちいい")
                     .font(.system(size: 40, weight: .black))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
@@ -602,9 +790,10 @@ private struct RuleCutInOverlay: View {
                     .foregroundStyle(.white.opacity(0.75))
             }
             .padding(30)
+            }
         }
         .task(id: cutIn.id) {
-            try? await Task.sleep(nanoseconds: 1_900_000_000)
+            try? await Task.sleep(nanoseconds: cutIn.kind == .pass ? 1_500_000_000 : 1_900_000_000)
             onDismiss()
         }
     }

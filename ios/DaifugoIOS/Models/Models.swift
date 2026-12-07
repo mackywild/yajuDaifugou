@@ -111,6 +111,7 @@ struct RuleSettingsDTO: Codable {
 
 struct GameStateDTO: Codable {
     let roomId: String
+    let matchId: String?
     let gameMode: String
     let ruleSettings: RuleSettingsDTO
     let players: [PlayerDTO]

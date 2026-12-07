@@ -15,7 +15,7 @@ public record GameEvent(
         GameEventType type,
         String playerId,
         String playerName
-) {
+) implements java.io.Serializable {
     public GameEvent {
         if (id <= 0) {
             throw new IllegalArgumentException("イベントIDは1以上で指定してください");

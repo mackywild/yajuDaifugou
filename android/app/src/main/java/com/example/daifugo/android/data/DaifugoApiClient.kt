@@ -160,6 +160,32 @@ class DaifugoApiClient {
         )
     )
 
+    /** ホストが同じルームで次の試合の待機状態へ戻す。 */
+    /** マルチ部屋のルール設定をホストのセッションで更新する。 */
+    suspend fun changeRoomRules(roomId: String, rules: RuleSettingsDto): GameStateDto {
+        val body = JSONObject()
+            .put("jokerCount", rules.jokerCount)
+            .put("revolution", rules.revolution)
+            .put("eightCut", rules.eightCut)
+            .put("markLock", rules.markLock)
+            .put("sevenTransfer", rules.sevenTransfer)
+            .put("yajuRule", rules.yajuRule)
+            .put("jackBack", rules.jackBack)
+            .put("forbiddenFinish", rules.forbiddenFinish)
+            .toString().toRequestBody(JSON)
+        return ServerJson.gameState(execute(
+            request("/api/rooms/${encodePath(roomId)}/rules").post(body).build()
+        ))
+    }
+
+    suspend fun rematch(roomId: String): GameStateDto = ServerJson.gameState(
+        execute(
+            request("/api/rooms/${encodePath(roomId)}/rematch")
+                .post(EMPTY_JSON)
+                .build(),
+        )
+    )
+
     suspend fun play(roomId: String, cards: List<CardDto>): GameStateDto {
         val cardArray = JSONArray()
         cards.forEach { cardArray.put(it.toRequestJson()) }

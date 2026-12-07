@@ -94,46 +94,39 @@ class CpuGameServiceTest {
         GameRoomService rooms = new GameRoomService();
         CpuGameService service = new CpuGameService(rooms);
 
-        boolean exercisedCpuTurn = false;
+        // 待機順の先頭が先攻。CPU先手のケースは待機画面で
+        // シャッフルしてから開始することで再現する。
+        CpuGameService.CpuGameCreation creation = service.createWaitingGameForAnimatedClient(
+                "browser-human", 3, CpuDifficulty.HARD,
+                GameRuleSettings.standard(), false);
+        GameRoom room = creation.room();
+        for (int attempt = 0; attempt < 40 && !room.getPlayers().get(0).isCpu(); attempt++) {
+            rooms.shufflePlayerOrder(room.getRoomId(), creation.humanPlayer().getId());
+        }
+        assertTrue(room.getPlayers().get(0).isCpu(), "CPUが先頭になるまでシャッフルする");
+        rooms.startGame(room.getRoomId());
+        assertTrue(room.getGameState().getCurrentPlayer().isCpu());
 
-        /*
-         * 先手はダイヤ3の配牌先で決まるため複数回生成する。
-         * ブラウザ向け生成ではCPUを自動消化せず、executeNextCpuTurnで
-         * 1手ずつ確実に前進できることを確認する。
-         */
-        for (int attempt = 0; attempt < 24 && !exercisedCpuTurn; attempt++) {
-            GameRoom room = service.createGameForAnimatedClient(
-                    "browser-human",
-                    3,
-                    CpuDifficulty.HARD,
-                    GameRuleSettings.standard()
-            ).room();
+        int steps = 0;
+        while (!room.isFinished()
+                && room.getGameState().getCurrentPlayer().isCpu()
+                && steps < 32) {
+            String actingPlayerId = room.getGameState().getCurrentPlayer().getId();
+            CpuGameService.CpuTurnResult result =
+                    service.executeNextCpuTurn(room.getRoomId());
 
-            int steps = 0;
-            while (!room.isFinished()
-                    && room.getGameState().getCurrentPlayer().isCpu()
-                    && steps < 32) {
-
-                String actingPlayerId = room.getGameState().getCurrentPlayer().getId();
-                CpuGameService.CpuTurnResult result =
-                        service.executeNextCpuTurn(room.getRoomId());
-
-                assertEquals(actingPlayerId, result.playerId());
-                assertEquals(room, result.room());
-                assertTrue(result.type() != null);
-                steps++;
-                exercisedCpuTurn = true;
-            }
-
-            assertTrue(
-                    room.isFinished()
-                            || !room.getGameState().getCurrentPlayer().isCpu()
-                            || steps < 32,
-                    "ブラウザCPU進行がCPU手番で停止してはいけない"
-            );
+            assertEquals(actingPlayerId, result.playerId());
+            assertEquals(room, result.room());
+            assertTrue(result.type() != null);
+            steps++;
         }
 
-        assertTrue(exercisedCpuTurn, "CPU先手のブラウザゲームを生成できませんでした");
+        assertTrue(steps > 0, "少なくとも1回CPUの手番を処理する");
+        assertTrue(
+                room.isFinished()
+                        || !room.getGameState().getCurrentPlayer().isCpu()
+                        || steps < 32,
+                "ブラウザCPU進行がCPU手番で停止してはいけない");
     }
 
 }

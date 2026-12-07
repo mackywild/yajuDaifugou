@@ -7,6 +7,12 @@ import java.util.List;
  */
 public class GameStateResponse {
 
+    /** この対戦の固有ID（待機中はnull）。 */
+    private final String matchId;
+
+    /** 過去の対戦結果のうち、このセッションの本人に属するもの。 */
+    private final List<CompletedMatchResponse> completedMatches;
+
     /** 部屋ID */
     private final String roomId;
 
@@ -87,7 +93,33 @@ public class GameStateResponse {
             SevenTransferResponse sevenTransfer,
             List<GameEventResponse> events,
             List<List<CardResponse>> legalMoves) {
+        this(roomId, gameMode, ruleSettings, players, currentPlayerId, field,
+                revolution, jackBack, lockedMark, host, started, finished,
+                sevenTransfer, events, legalMoves, null, List.of());
+    }
 
+    /** 対戦IDと本人用の過去結果を含む新しいレスポンス。 */
+    public GameStateResponse(
+            String roomId,
+            String gameMode,
+            RuleSettingsResponse ruleSettings,
+            List<PlayerResponse> players,
+            String currentPlayerId,
+            FieldResponse field,
+            boolean revolution,
+            boolean jackBack,
+            String lockedMark,
+            boolean host,
+            boolean started,
+            boolean finished,
+            SevenTransferResponse sevenTransfer,
+            List<GameEventResponse> events,
+            List<List<CardResponse>> legalMoves,
+            String matchId,
+            List<CompletedMatchResponse> completedMatches) {
+
+        this.matchId = matchId;
+        this.completedMatches = List.copyOf(completedMatches);
         this.roomId = roomId;
         this.gameMode = gameMode;
         this.ruleSettings = ruleSettings;
@@ -105,6 +137,14 @@ public class GameStateResponse {
         this.legalMoves = legalMoves.stream()
                 .map(List::copyOf)
                 .toList();
+    }
+
+    public String getMatchId() {
+        return matchId;
+    }
+
+    public List<CompletedMatchResponse> getCompletedMatches() {
+        return completedMatches;
     }
 
     public String getRoomId() {

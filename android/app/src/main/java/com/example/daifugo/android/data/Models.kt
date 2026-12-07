@@ -96,8 +96,19 @@ data class RuleSettingsDto(
 )
 
 /** 1プレイヤー視点のゲーム状態。 */
+data class CompletedMatchDto(
+    val matchId: String,
+    val rank: Int,
+    val playerCount: Int,
+    val yajuTarget: Boolean,
+    val yajuSuccess: Boolean,
+    val challenge: Boolean,
+)
+
 data class GameStateDto(
     val roomId: String,
+    val matchId: String? = null,
+    val completedMatches: List<CompletedMatchDto> = emptyList(),
     val gameMode: String = "MULTIPLAYER",
     val ruleSettings: RuleSettingsDto = RuleSettingsDto(),
     val players: List<PlayerDto>,
@@ -175,6 +186,8 @@ object ServerJson {
         val rules = root.optJSONObject("ruleSettings") ?: JSONObject()
         return GameStateDto(
             roomId = root.getString("roomId"),
+            matchId = root.nullableString("matchId"),
+            completedMatches = root.optJSONArray("completedMatches")?.mapObjects(::completedMatch).orEmpty(),
             gameMode = root.optString("gameMode", "MULTIPLAYER"),
             ruleSettings = RuleSettingsDto(
                 jokerCount = rules.optInt("jokerCount", 1),
@@ -211,6 +224,15 @@ object ServerJson {
     fun message(json: String): String? = runCatching {
         JSONObject(json).optString("message").takeIf { it.isNotBlank() }
     }.getOrNull()
+
+    private fun completedMatch(root: JSONObject): CompletedMatchDto = CompletedMatchDto(
+        matchId = root.getString("matchId"),
+        rank = root.getInt("rank"),
+        playerCount = root.optInt("playerCount", 2),
+        yajuTarget = root.optBoolean("yajuTarget"),
+        yajuSuccess = root.optBoolean("yajuSuccess"),
+        challenge = root.optBoolean("challenge"),
+    )
 
     private fun player(root: JSONObject): PlayerDto = PlayerDto(
         playerId = root.getString("playerId"),

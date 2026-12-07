@@ -57,7 +57,10 @@ public class GameStateResponseMapper {
                     false,
                     SevenTransferResponse.none(),
                     List.of(),
-                    List.of());
+                    List.of(),
+                    room.getMatchId(),
+                    room.getCompletedMatchesFor(requestPlayerId).stream()
+                            .map(CompletedMatchResponse::from).toList());
         }
 
         GameState gameState =
@@ -71,10 +74,17 @@ public class GameStateResponseMapper {
                 ? room.getPlayers()
                 : gameState.getPlayers();
 
+        // 対戦進行中は「順位が確定した本人」だけが観戦権限を持つ。
+        // クライアントの自己申告ではなく、サーバー正本の順位で判定する。
+        boolean spectatorCanSeeHands = !gameState.isFinished()
+                && gameState.getPlayers().stream()
+                    .anyMatch(p -> p.getId().equals(requestPlayerId) && p.hasFinished());
+
         List<PlayerResponse> players =
                 createPlayerResponses(
                         responsePlayers,
-                        requestPlayerId);
+                        requestPlayerId,
+                        spectatorCanSeeHands);
 
         String currentPlayerId = null;
         if (!gameState.isFinished()) {
@@ -103,11 +113,15 @@ public class GameStateResponseMapper {
                 room.isHost(requestPlayerId),
                 true,
                 gameState.isFinished(),
-                SevenTransferResponse.from(gameState.getPendingSevenTransfer()),
+                SevenTransferResponse.from(gameState.getPendingSevenTransfer(),
+                        gameState.getSevenTransferReceiptsFor(requestPlayerId)),
                 gameState.getEvents().stream()
                         .map(GameEventResponse::from)
                         .toList(),
-                legalMoves);
+                legalMoves,
+                room.getMatchId(),
+                room.getCompletedMatchesFor(requestPlayerId).stream()
+                        .map(CompletedMatchResponse::from).toList());
     }
 
     private List<List<CardResponse>> createLegalMoves(
@@ -116,7 +130,8 @@ public class GameStateResponseMapper {
             String requestPlayerId
     ) {
         if (gameState.isFinished()
-                || !gameState.getCurrentPlayer().getId().equals(requestPlayerId)) {
+                || !gameState.getCurrentPlayer().getId().equals(requestPlayerId)
+                || gameState.getCurrentPlayer().hasFinished()) {
             return List.of();
         }
 
@@ -156,12 +171,17 @@ public class GameStateResponseMapper {
     private List<PlayerResponse> createPlayerResponses(
             List<Player> players,
             String requestPlayerId) {
+        return createPlayerResponses(players, requestPlayerId, false);
+    }
+
+    private List<PlayerResponse> createPlayerResponses(
+            List<Player> players,
+            String requestPlayerId,
+            boolean spectatorCanSeeHands) {
 
         return players.stream()
-                .map(player ->
-                        PlayerResponse.from(
-                                player,
-                                requestPlayerId))
+                .map(player -> PlayerResponse.from(
+                        player, requestPlayerId, spectatorCanSeeHands))
                 .toList();
     }
 }

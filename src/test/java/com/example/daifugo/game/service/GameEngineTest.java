@@ -205,6 +205,14 @@ public class GameEngineTest {
 
         gameEngine.pass(state, "p2");
 
+        assertEquals(1, state.getEvents().stream()
+                .filter(event -> event.type() ==
+                        com.example.daifugo.game.domain.GameEventType.PASS)
+                .count(), "受け付けたパスだけ共有通知する");
+        assertEquals("p2", state.getEvents().stream()
+                .filter(event -> event.type() ==
+                        com.example.daifugo.game.domain.GameEventType.PASS)
+                .findFirst().orElseThrow().playerId());
         assertTrue(player2.isPassed());
 
         assertEquals(

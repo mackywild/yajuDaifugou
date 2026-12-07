@@ -5,474 +5,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#030605">
   <title>野獣大富豪 | PC Browser</title>
-  <style>
-    :root{
-      color-scheme:dark;
-      --bg:#020403;--panel:#08100c;--panel2:#0d1712;--green:#0d5a3f;
-      --green2:#083825;--gold:#d8b85a;--gold2:#ffe19a;--red:#d4464f;
-      --text:#f7f4ea;--muted:#86938c;--line:rgba(255,255,255,.09);
-      font-family:Inter,"Segoe UI","Noto Sans JP",system-ui,sans-serif;
-    }
-    *{box-sizing:border-box}
-    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
-    body{min-height:100vh;overflow-x:hidden}
-    button,input,select{font:inherit}
-    button{cursor:pointer}
-    button:disabled{cursor:not-allowed;opacity:.35}
-    .hidden{display:none!important}
-    .app-bg{position:fixed;inset:0;z-index:-2;background:
-      radial-gradient(circle at 88% 6%,rgba(216,184,90,.12),transparent 25%),
-      radial-gradient(circle at 8% 82%,rgba(13,90,63,.24),transparent 32%),
-      linear-gradient(180deg,#020403 0%,#06150f 47%,#020303 100%)}
-    .app-bg:after{content:"";position:absolute;inset:-20%;background:
-      repeating-linear-gradient(116deg,transparent 0 46px,rgba(255,255,255,.018) 47px,transparent 49px);
-      animation:sweep 18s linear infinite}
-    @keyframes sweep{to{transform:translateX(14%)}}
-    @keyframes pulse{50%{filter:brightness(1.2);box-shadow:0 0 34px rgba(216,184,90,.22)}}
-    @keyframes float{50%{transform:translateY(-7px)}}
-    .shell{width:min(1240px,100%);margin:auto;padding:18px 22px 30px}
-    .topbar{display:flex;align-items:center;gap:14px;margin-bottom:18px}
-    .brand{flex:1}
-    .eyebrow{font-size:.69rem;color:var(--gold);font-weight:900;letter-spacing:.32em}
-    .brand h1{margin:3px 0 0;font-size:clamp(1.8rem,4vw,3rem);letter-spacing:.04em}
-    .status-pill{border:1px solid rgba(216,184,90,.38);background:#070b09cc;border-radius:999px;
-      padding:9px 14px;color:var(--gold);font-size:.75rem;font-weight:900;letter-spacing:.12em}
-    .screen{animation:screenIn .22s ease-out}
-    @keyframes screenIn{from{opacity:0;transform:translateY(6px)}}
-    .panel{background:linear-gradient(150deg,rgba(12,25,18,.96),rgba(4,8,6,.96));
-      border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 60px #0007}
-    .p24{padding:24px}
-    .title-screen{min-height:calc(100vh - 44px);display:grid;place-items:center;text-align:center}
-    .title-card{width:min(780px,94vw);padding:54px 28px;border:1px solid rgba(216,184,90,.34);
-      border-radius:34px;background:radial-gradient(circle at 50% 15%,rgba(216,184,90,.1),transparent 35%),
-      linear-gradient(160deg,rgba(8,31,21,.95),rgba(2,4,3,.98));box-shadow:0 24px 100px #000b}
-    .title-logo{font-size:clamp(3rem,9vw,6.4rem);font-weight:1000;letter-spacing:.04em;margin:6px 0;
-      background:linear-gradient(180deg,#fff8d8,#d6ad45);-webkit-background-clip:text;color:transparent}
-    .suits{color:var(--gold);font-size:1.3rem;letter-spacing:.6em;margin-left:.6em}
-    .tap{margin-top:42px;display:inline-flex;align-items:center;gap:12px;color:#171006;background:
-      linear-gradient(90deg,#b99136,#ffe7a4,#cfaa4c);border:none;border-radius:16px;padding:15px 28px;
-      font-weight:1000;letter-spacing:.15em;animation:pulse 1.6s ease-in-out infinite}
-    .subtitle{color:var(--muted);line-height:1.75}
-    .hero{padding:26px;border-radius:28px;background:
-      radial-gradient(circle at 90% 10%,rgba(216,184,90,.1),transparent 35%),
-      linear-gradient(110deg,#0b2c1e,#080d0a 64%,#030504);border:1px solid rgba(216,184,90,.35);
-      min-height:220px;display:flex;flex-direction:column;justify-content:space-between}
-    .hero.red{background:linear-gradient(110deg,#3a090d,#0b0808 64%,#030303);border-color:#a83c43}
-    .hero h2{font-size:clamp(2rem,5vw,3.7rem);margin:5px 0}
-    .menu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
-    .mode-card{min-height:190px;padding:20px;border-radius:22px;border:1px solid var(--line);
-      background:linear-gradient(145deg,#0d1712,#050806);display:flex;flex-direction:column;justify-content:space-between;
-      transition:.16s ease}
-    .mode-card:hover{transform:translateY(-4px);border-color:rgba(216,184,90,.55);box-shadow:0 16px 44px #0008}
-    .mode-card.challenge:hover{border-color:#d4464f}
-    .mode-icon{font-size:2rem;color:var(--gold)}
-    .mode-card.challenge .mode-icon{color:#ff747c}
-    .mode-card h3{font-size:1.45rem;margin:10px 0 5px}
-    .mode-card p{color:var(--muted);font-size:.9rem;line-height:1.6}
-    .btn{border:1px solid transparent;border-radius:13px;padding:12px 17px;font-weight:900;letter-spacing:.05em}
-    .btn.gold{background:linear-gradient(90deg,#b99136,#f1d37e);color:#171006}
-    .btn.dark{background:#0b100d;color:#fff;border-color:rgba(255,255,255,.12)}
-    .btn.red{background:linear-gradient(90deg,#922b33,#d64a54);color:#fff}
-    .btn.green{background:#12583f;color:#fff;border-color:#28785b}
-    .btn.wide{width:100%}
-    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-    .form-section{padding:20px;border-radius:18px;background:#070b09;border:1px solid var(--line)}
-    .form-section h3{margin-top:0;color:var(--gold);font-size:.85rem;letter-spacing:.14em}
-    label{display:block;color:#c7cec9;font-size:.82rem;font-weight:700;margin-bottom:12px}
-    input,select{width:100%;margin-top:6px;padding:12px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.13);
-      background:#030605;color:#fff;outline:none}
-    input:focus,select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(216,184,90,.08)}
-    .rule-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-    .rule{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:11px;background:#0b120e;border:1px solid var(--line)}
-    .rule input{width:auto;margin:0}
-    .section-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-    .section-head .copy{flex:1}
-    .section-head h2{margin:0;font-size:1.7rem}
-    .section-head p{margin:4px 0 0;color:var(--muted);font-size:.85rem}
-    .room-code{font-family:ui-monospace,SFMono-Regular,monospace;color:var(--gold);font-size:1.2rem;letter-spacing:.12em}
-    .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-    .player{padding:13px;border:1px solid var(--line);border-radius:15px;background:#060a08}
-    .player.turn{border-color:var(--gold);box-shadow:0 0 25px rgba(216,184,90,.12)}
-    .player strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .mini{color:var(--muted);font-size:.75rem}
-    .badge{display:inline-block;margin-top:6px;padding:3px 7px;border-radius:999px;background:#151d18;color:#b8c0bb;font-size:.68rem}
-    .badge.gold{color:var(--gold);border:1px solid rgba(216,184,90,.25)}
-    .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px}
-    .table-panel{padding:16px}
-    .opponents{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
-    .opponent{min-width:155px;padding:10px;border-radius:14px;border:1px solid var(--line);background:#060a08}
-    .opponent.active{border-color:var(--gold)}
-    .opponent-hand{display:flex;align-items:center;min-height:41px;overflow:hidden;margin-top:6px;padding-right:20px}
-    .opponent-hand .card.back{flex:0 0 28px;margin-right:-20px!important}
-    @media(min-width:1200px){
-      body.game-active #gameScreen .opponent{flex:1 1 180px;max-width:260px}
-    }
-    .felt{min-height:270px;margin:9px 0;padding:24px;border-radius:34px;border:2px solid rgba(216,184,90,.55);
-      background:radial-gradient(circle,#146747 0%,#0a4933 48%,#05291d 100%);display:grid;place-items:center;
-      box-shadow:inset 0 0 60px #0007,0 16px 36px #0007;position:relative}
-    .felt:before{content:"ROYAL TABLE";position:absolute;top:15px;color:rgba(255,225,154,.55);font-size:.66rem;
-      font-weight:900;letter-spacing:.25em}
-    .field{display:flex;align-items:center;justify-content:center;gap:-10px;min-height:110px}
-    .hand-wrap{margin-top:12px;padding:14px;border-radius:18px;background:#060a08;border:1px solid var(--line)}
-    .hand-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-    .hand{display:flex;gap:5px;overflow-x:auto;padding:15px 4px 8px}
-    .card{flex:0 0 clamp(60px,4.7vw,72px);width:clamp(60px,4.7vw,72px);height:auto;aspect-ratio:5/7;
-      background:#fffdf7;color:#161616;border:2px solid #d3cbbd;border-radius:8px;padding:6px;
-      display:grid;place-items:center;position:relative;overflow:hidden;text-align:left;
-      transition:.13s ease;box-shadow:0 4px 12px #0007}
-    .card.red-suit{color:#b71e2b}.card.joker{color:#b98a20}
-    .card .center{text-align:center;font-size:clamp(1.55rem,2.2vw,2rem);line-height:1}
-    .card-corner{position:absolute;display:flex;flex-direction:column;align-items:center;line-height:.86;
-      font-weight:1000;font-size:.78rem;min-width:1.35em}
-    .card-corner.top{top:5px;left:5px}
-    .card-corner.bottom{right:5px;bottom:5px;transform:rotate(180deg)}
-    .card-corner .suit-mini{font-size:.72em;margin-top:2px}
-    .card.selectable{cursor:pointer}
-    .card.selectable.legal{border-color:rgba(216,184,90,.78);box-shadow:0 4px 12px #0007,0 0 0 1px rgba(216,184,90,.28),0 0 18px rgba(216,184,90,.18)}
-    .card.selectable.legal:hover{transform:translateY(-7px)}
-    .card.selectable.blocked{opacity:.34;filter:grayscale(.55) brightness(.72);cursor:not-allowed}
-    .card.selected{opacity:1;filter:none;transform:translateY(-14px) scale(1.05);border-color:var(--gold);background:#fff2c9;
-      box-shadow:0 8px 22px #0009,0 0 22px rgba(216,184,90,.32)}
-    .legal-hint{margin-top:3px;color:#d8b85a;font-size:.62rem;font-weight:800;letter-spacing:.04em}
-    .card.back{width:28px;height:41px;aspect-ratio:auto;flex-basis:28px;padding:0;background:
-      repeating-linear-gradient(45deg,#11294a 0 5px,#1d3b67 5px 9px);border-color:#c0a15c}
-    .actions{display:grid;grid-template-columns:.75fr 1.25fr;gap:8px;margin-top:10px}
-    .side{padding:14px}
-    .hud-title{font-size:.68rem;color:var(--gold);font-weight:900;letter-spacing:.18em;margin-bottom:8px}
-    .turn-banner{padding:14px;border-radius:14px;background:#080e0a;border:1px solid var(--line);font-weight:1000;letter-spacing:.08em}
-    .turn-banner.mine{border-color:var(--gold);color:var(--gold);animation:pulse 1.5s infinite}
-    .rules{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-    .pill{padding:5px 8px;border-radius:999px;border:1px solid rgba(216,184,90,.25);background:#090e0b;color:#c7cec9;font-size:.68rem}
-    .play-log{margin-top:12px;max-height:210px;overflow:auto}
-    .log{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);color:#adb7b0;font-size:.77rem}
-    .result-list{display:grid;gap:9px}
-    .result-row{display:flex;align-items:center;gap:12px;padding:13px;border-radius:15px;background:#070b09;border:1px solid var(--line)}
-    .result-row.first{border-color:var(--gold);background:#181509}
-    .rank{font-size:1.5rem;font-weight:1000;color:var(--gold);width:52px}
-    .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1000;max-width:min(700px,90vw);
-      padding:12px 17px;border-radius:13px;background:#0c1510;border:1px solid rgba(216,184,90,.35);
-      box-shadow:0 12px 36px #000a;color:#fff}
-    .toast.error{border-color:#b33d46;background:#291014;color:#ffc4c8}
-    .player-head{display:flex;align-items:center;gap:9px}
-    .player-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;overflow:hidden;
-      border:1.5px solid rgba(216,184,90,.42);background:linear-gradient(145deg,#173122,#090d0b);
-      display:grid;place-items:center;color:var(--gold);font-weight:1000;box-shadow:0 5px 14px #0007}
-    .player-avatar.active{border-color:var(--gold);box-shadow:0 0 0 2px rgba(216,184,90,.12),0 0 22px rgba(216,184,90,.25)}
-    .player-avatar img{width:100%;height:100%;object-fit:cover}
-    .avatar-fallback{width:100%;height:100%;display:grid;place-items:center}
-    .card.compact{flex-basis:54px;width:54px;height:auto;aspect-ratio:5/7;padding:5px}
-    .card.compact .center{font-size:1.4rem}
-    .card.compact .card-corner{font-size:.66rem}
-    .cpu-overlay{position:fixed;inset:0;z-index:1500;pointer-events:none;overflow:hidden}
-    .cpu-thinking{position:fixed;left:50%;top:92px;transform:translateX(-50%);
-      padding:10px 18px;border-radius:999px;background:rgba(3,6,5,.96);border:1px solid rgba(216,184,90,.5);
-      box-shadow:0 10px 32px #000b;color:#fff;font-weight:1000;letter-spacing:.08em;animation:cpuThinkPulse .75s ease-in-out infinite alternate}
-    .cpu-thinking:before{content:"◆";color:var(--gold);margin-right:8px}
-    @keyframes cpuThinkPulse{to{transform:translateX(-50%) scale(1.035);filter:brightness(1.15)}}
-    .cpu-flight{position:fixed;z-index:1501;display:flex;flex-direction:column;align-items:center;gap:7px;
-      will-change:transform,opacity}
-    .cpu-action-label{padding:7px 13px;border-radius:999px;background:rgba(3,6,5,.96);
-      border:1px solid rgba(216,184,90,.55);color:var(--gold);font-size:.76rem;font-weight:1000;
-      letter-spacing:.08em;white-space:nowrap;box-shadow:0 7px 24px #0009}
-    .cpu-card-row{display:flex;gap:0}.cpu-card-row .card{margin-right:-10px}
-    .cpu-pass-burst{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);padding:15px 28px;
-      border-radius:18px;background:rgba(42,9,12,.96);border:1px solid rgba(227,76,82,.72);
-      color:#ffb9be;font-size:1.35rem;font-weight:1000;letter-spacing:.13em;box-shadow:0 12px 42px #000b}
-    .cpu-transfer-stack{display:flex;align-items:center;padding-right:18px}.cpu-transfer-stack .card.back{margin-right:-18px}
-    .cutin{position:fixed;inset:0;z-index:2000;background:#000c;display:grid;place-items:center;overflow:hidden}
-    .cutin:before{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(167deg,
-      transparent 0 44px,rgba(255,215,105,.07) 45px 49px,transparent 50px 88px);transform:skewY(-4deg)}
-    .cutin.jack:before{background:repeating-linear-gradient(167deg,transparent 0 44px,rgba(138,109,255,.13) 45px 50px,transparent 51px 88px)}
-    .cutin.early:before{background:repeating-linear-gradient(167deg,transparent 0 44px,rgba(255,91,91,.14) 45px 50px,transparent 51px 88px)}
-    .cutin.eight{background:rgba(0,12,8,.84)}
-    .cutin.eight:before{background:linear-gradient(90deg,transparent 0 32%,rgba(102,255,191,.13) 46%,rgba(255,225,133,.24) 50%,rgba(102,255,191,.13) 54%,transparent 68%);
-      animation:eightCutSweep .72s ease-out both;transform:none}
-    .cutin.eight:after{content:"8";position:absolute;font-size:min(58vw,620px);font-weight:1000;color:rgba(255,255,255,.035);
-      transform:rotate(-10deg);line-height:1}
-    @keyframes eightCutSweep{from{transform:translateX(-95%) skewX(-18deg);opacity:0}35%{opacity:1}to{transform:translateX(95%) skewX(-18deg);opacity:0}}
-    .cutin-box{position:relative;min-width:min(560px,90vw);padding:32px;text-align:center;border-radius:25px;background:#090d0beF;
-      border:2px solid var(--gold);box-shadow:0 0 90px rgba(216,184,90,.25);animation:cutInPop .42s cubic-bezier(.2,.8,.2,1)}
-    .cutin.jack .cutin-box{border-color:#8a6dff;box-shadow:0 0 90px rgba(138,109,255,.25)}
-    .cutin.early .cutin-box{border-color:#ff5b5b;box-shadow:0 0 90px rgba(255,91,91,.24)}
-    .cutin.eight .cutin-box{border-color:#72e5ac;box-shadow:0 0 100px rgba(82,230,165,.28);animation:eightCutPop .7s cubic-bezier(.16,.84,.2,1)}
-    @keyframes eightCutPop{0%{opacity:0;transform:scale(.72) rotate(-3deg)}45%{opacity:1;transform:scale(1.05) rotate(0)}100%{transform:scale(1)}}
-    @keyframes cutInPop{from{opacity:0;transform:scale(.78)}to{opacity:1;transform:scale(1)}}
-    .cutin-title{color:var(--gold);font-size:.9rem;font-weight:1000;letter-spacing:.27em}
-    .cutin.jack .cutin-title{color:#b7a8ff}.cutin.early .cutin-title{color:#ff6b6b}.cutin.eight .cutin-title{color:#72e5ac}
-    .cutin-main{font-size:clamp(2rem,7vw,4.5rem);font-weight:1000;margin:8px 0}
-    .cutin-players{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px 0}
-    .cutin-player-chip{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px;background:#111812;border:1px solid var(--line)}
-    .cutin-player-chip .player-avatar{width:36px;height:36px;flex-basis:36px}
-    .cutin-route{display:inline-block;margin-top:10px;padding:8px 27px;border-radius:999px;background:var(--gold);
-      color:#241707;font-size:1.25rem;font-weight:1000;letter-spacing:.08em}
-    .floor-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:22px 2px 10px}
-    .floor-head h3{margin:0;color:var(--gold);font-size:.78rem;letter-spacing:.22em}
-    .floor-head span{color:var(--muted);font-size:.7rem;letter-spacing:.1em}
-    .floor-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
-    .floor-tile{position:relative;min-height:104px;padding:13px;border-radius:17px;border:1px solid var(--line);
-      background:linear-gradient(145deg,#0c1510,#050806);color:#fff;text-align:left;transition:.16s ease}
-    .floor-tile:hover{transform:translateY(-3px);border-color:rgba(216,184,90,.5);box-shadow:0 12px 32px #0007}
-    .floor-symbol{display:block;color:var(--gold);font-size:1.35rem;font-weight:1000;margin-bottom:12px}
-    .floor-label{font-weight:1000;font-size:.8rem;letter-spacing:.06em}
-    .notify-badge{position:absolute;right:9px;top:9px;min-width:22px;height:22px;padding:0 6px;border-radius:999px;
-      display:grid;place-items:center;background:#b7333d;color:#fff;font-size:.68rem;font-weight:1000;border:1px solid #ff7e86}
-    .hero-meta{display:flex;align-items:center;justify-content:space-between;gap:12px}
-    .level-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:11px;
-      background:#090e0bcc;border:1px solid rgba(216,184,90,.45);color:var(--gold);font-weight:1000}
-    .meta-shell{display:grid;gap:14px}
-    .meta-card{padding:18px;border-radius:18px;background:#0a120e;border:1px solid var(--line)}
-    .meta-card.gold{border-color:rgba(216,184,90,.42);background:linear-gradient(145deg,#10261c,#080d0a)}
-    .meta-title{color:var(--gold);font-size:.76rem;font-weight:1000;letter-spacing:.14em;margin-bottom:12px}
-    .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-    .stat{padding:12px 8px;text-align:center;border-radius:13px;background:#070b09;border:1px solid rgba(255,255,255,.06)}
-    .stat strong{display:block;font-size:1.15rem}.stat span{display:block;margin-top:4px;color:var(--muted);font-size:.68rem}
-    .progress-track{height:9px;border-radius:999px;overflow:hidden;background:#030605;border:1px solid rgba(255,255,255,.06)}
-    .progress-fill{height:100%;background:linear-gradient(90deg,#997628,#f0cf73);border-radius:999px}
-    .mission-row,.collection-row,.present-row{padding:15px;border-radius:16px;background:#09100c;border:1px solid var(--line);display:grid;gap:9px}
-    .mission-row.complete{border-color:rgba(216,184,90,.45);background:#10231a}
-    .mission-head,.collection-head,.present-head{display:flex;align-items:center;gap:10px}
-    .mission-head strong,.collection-head strong,.present-head strong{flex:1}
-    .reward-box{padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.05);font-size:.8rem}
-    .collection-tabs{display:flex;gap:7px;flex-wrap:wrap}
-    .collection-tabs button{padding:8px 11px}
-    .collection-icon{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:rgba(216,184,90,.1);
-      color:var(--gold);font-size:1.25rem;font-weight:1000}
-    .collection-row.locked{opacity:.46}.collection-row.equipped{border-color:var(--gold)}
-    .equipment-list{display:grid;gap:8px}.equipment-row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05)}
-    .equipment-row span:first-child{width:90px;color:var(--muted)}.equipment-row strong{flex:1}
-    .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-    .switch{position:relative;width:52px;height:29px;border-radius:999px;border:none;background:#303733;padding:0}
-    .switch:after{content:"";position:absolute;width:23px;height:23px;top:3px;left:3px;border-radius:50%;background:#fff;transition:.18s}
-    .switch.on{background:#b18d39}.switch.on:after{left:26px}
-    .loading{min-height:100vh;display:grid;place-items:center;color:var(--gold);font-weight:900;letter-spacing:.15em}
-    .spinner{width:32px;height:32px;border:3px solid rgba(216,184,90,.15);border-top-color:var(--gold);border-radius:50%;
-      animation:spin .7s linear infinite;margin:auto auto 14px}
-    @keyframes spin{to{transform:rotate(360deg)}}
-    @media(max-width:900px){
-      .menu-grid{grid-template-columns:1fr}
-      .floor-grid{grid-template-columns:repeat(3,1fr)}
-    }
-    @media(min-width:768px) and (max-width:1199px){
-      body.game-active .shell{width:min(100%,1100px);padding:8px}
-      body.game-active #gameScreen .game-layout{grid-template-columns:1fr;gap:8px}
-      body.game-active #gameScreen .side{
-        order:-1;display:grid;grid-template-columns:minmax(190px,.7fr) minmax(0,1.8fr);
-        gap:8px 12px;align-items:start;padding:10px 12px
-      }
-      body.game-active #gameScreen .side>.hud-title{display:none}
-      body.game-active #gameScreen .turn-banner{grid-column:1;padding:10px 12px}
-      body.game-active #gameScreen .rules{grid-column:2;margin-top:0;align-self:center}
-      body.game-active #gameScreen #transferNotice{grid-column:1/-1;margin-top:0!important}
-      body.game-active #gameScreen .play-log{grid-column:1/-1;margin-top:0;max-height:78px}
-      body.game-active #gameScreen #leaveAfterGameButton{grid-column:1/-1;margin-top:0!important}
-      body.game-active #gameScreen .table-panel{padding:10px}
-      body.game-active #gameScreen .felt{min-height:210px;margin:6px 0;padding:18px;border-radius:26px}
-      body.game-active #gameScreen .opponent{min-width:132px;padding:8px}
-      body.game-active #gameScreen .hand-wrap{margin-top:8px;padding:10px}
-      body.game-active #gameScreen .hand{padding-top:14px}
-    }
-    @media(max-width:767px){
-      .shell{padding:12px}.form-grid{grid-template-columns:1fr}.rule-grid{grid-template-columns:1fr}
-      .title-card{padding:42px 18px}.hero{min-height:190px}.card{flex-basis:60px;width:60px;height:auto;aspect-ratio:5/7}
-      .floor-grid{grid-template-columns:repeat(2,1fr)}.stat-grid{grid-template-columns:1fr 1fr 1fr}
-
-      /* スマホ対戦画面はPC版の単純縮小ではなく、場・手札・操作を最優先に再配置する。 */
-      body.game-active{overflow-x:hidden}
-      body.game-active .shell{
-        width:100%;
-        padding:4px 4px calc(86px + env(safe-area-inset-bottom));
-      }
-      body.game-active .topbar{
-        position:sticky;top:0;z-index:900;
-        margin-bottom:4px;padding:4px 5px;
-        background:rgba(2,5,4,.94);
-        backdrop-filter:blur(10px);
-        border-bottom:1px solid rgba(216,184,90,.12);
-      }
-      body.game-active .brand .eyebrow{display:none}
-      body.game-active .brand h1{font-size:.95rem;margin:0;letter-spacing:.06em}
-      body.game-active .status-pill{padding:5px 8px;font-size:.58rem}
-
-      body.game-active #gameScreen .game-layout{
-        display:flex;flex-direction:column;gap:5px;
-      }
-      body.game-active #gameScreen .side{
-        order:-1;
-        padding:5px 7px;
-        border-radius:10px;
-        box-shadow:none;
-      }
-      body.game-active #gameScreen .side>.hud-title{display:none}
-      body.game-active #gameScreen .turn-banner{
-        padding:7px 9px;border-radius:9px;
-        font-size:.72rem;line-height:1.2;
-      }
-      body.game-active #gameScreen .rules{
-        flex-wrap:nowrap;overflow-x:auto;
-        gap:4px;margin-top:4px;padding-bottom:1px;
-        scrollbar-width:none;
-      }
-      body.game-active #gameScreen .rules::-webkit-scrollbar{display:none}
-      body.game-active #gameScreen .pill{
-        flex:0 0 auto;
-        padding:3px 6px;
-        font-size:.56rem;
-        white-space:nowrap;
-      }
-      body.game-active #gameScreen .play-log{display:none}
-      body.game-active #gameScreen #transferNotice{
-        margin-top:4px!important;
-        padding:6px;
-        font-size:.7rem;
-      }
-
-      body.game-active #gameScreen .table-panel{
-        padding:6px;
-        border-radius:12px;
-        box-shadow:none;
-      }
-      body.game-active #gameScreen .opponents{
-        gap:4px;padding:0 0 4px;
-        scroll-snap-type:x proximity;
-        scrollbar-width:none;
-      }
-      body.game-active #gameScreen .opponents::-webkit-scrollbar{display:none}
-      body.game-active #gameScreen .opponent{
-        min-width:100px;max-width:112px;
-        padding:5px;border-radius:9px;
-        scroll-snap-align:start;
-      }
-      body.game-active #gameScreen .opponent .player-head{gap:5px}
-      body.game-active #gameScreen .opponent .player-avatar{
-        width:28px;height:28px;flex-basis:28px;
-      }
-      body.game-active #gameScreen .opponent strong{
-        display:block;max-width:68px;
-        overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-        font-size:.68rem;
-      }
-      body.game-active #gameScreen .opponent .mini{font-size:.54rem}
-      body.game-active #gameScreen .opponent .badge{
-        margin-top:2px;padding:2px 4px;font-size:.52rem;
-      }
-      body.game-active #gameScreen .opponent-hand{
-        display:flex;height:28px;overflow:hidden;
-        margin-top:3px;
-      }
-      body.game-active #gameScreen .opponent-hand .card.back{
-        width:18px;height:26px;flex-basis:18px;
-        margin-right:-13px!important;
-        border-width:1px;
-      }
-
-      body.game-active #gameScreen .felt{
-        min-height:145px;
-        margin:4px 0;
-        padding:10px 6px 6px;
-        border-radius:18px;
-        border-width:1px;
-        box-shadow:inset 0 0 34px #0007;
-      }
-      body.game-active #gameScreen .felt:before{
-        top:5px;font-size:.48rem;letter-spacing:.18em;
-      }
-      body.game-active #gameScreen .field{
-        min-height:78px;
-        max-width:100%;
-        overflow-x:auto;
-        padding:4px 0;
-        scrollbar-width:none;
-      }
-      body.game-active #gameScreen .field::-webkit-scrollbar{display:none}
-      body.game-active #gameScreen .field .card{
-        flex-basis:50px;width:50px;height:auto;aspect-ratio:5/7;
-        padding:4px;border-width:1px;
-      }
-      body.game-active #gameScreen .field .card .center{font-size:1.25rem}
-      body.game-active #gameScreen .field .card .card-corner{font-size:.61rem}
-
-      body.game-active #gameScreen .hand-wrap{
-        margin-top:5px;
-        padding:6px;
-        border-radius:10px;
-      }
-      body.game-active #gameScreen .hand-head{
-        margin-bottom:0;
-        min-height:27px;
-      }
-      body.game-active #gameScreen .hand-head .hud-title{
-        margin-bottom:1px;font-size:.52rem;
-      }
-      body.game-active #gameScreen .hand-head strong{font-size:.76rem}
-      body.game-active #gameScreen .hand-head .status-pill{
-        padding:4px 7px;font-size:.55rem;
-      }
-      body.game-active #gameScreen .hand{
-        gap:3px;
-        padding:13px 1px 5px;
-        overflow-x:auto;
-        -webkit-overflow-scrolling:touch;
-        scroll-snap-type:x proximity;
-        scrollbar-width:none;
-      }
-      body.game-active #gameScreen .hand::-webkit-scrollbar{display:none}
-      body.game-active #gameScreen .hand .card{
-        flex:0 0 52px;width:52px;height:auto;aspect-ratio:5/7;
-        padding:5px;border-width:1px;
-        scroll-snap-align:center;
-        touch-action:manipulation;
-      }
-      body.game-active #gameScreen .hand .card .center{font-size:1.3rem}
-      body.game-active #gameScreen .hand .card .card-corner{font-size:.63rem}
-      body.game-active #gameScreen .hand .card.selectable:hover{transform:none}
-      body.game-active #gameScreen .hand .card.selected{
-        transform:translateY(-8px) scale(1.03);
-      }
-
-      body.game-active #gameScreen .actions{
-        position:fixed;
-        left:0;right:0;bottom:0;
-        z-index:1200;
-        grid-template-columns:.8fr 1.2fr;
-        gap:8px;
-        margin:0;
-        padding:8px 10px calc(8px + env(safe-area-inset-bottom));
-        background:rgba(2,5,4,.97);
-        border-top:1px solid rgba(216,184,90,.28);
-        box-shadow:0 -10px 30px rgba(0,0,0,.55);
-      }
-      body.game-active #gameScreen .actions .btn{
-        min-height:50px;
-        font-size:.86rem;
-        touch-action:manipulation;
-      }
-      body.game-active .toast{
-        bottom:calc(76px + env(safe-area-inset-bottom));
-        max-width:94vw;
-      }
-      body.game-active .cpu-thinking{
-        top:48px;
-        max-width:90vw;
-        padding:7px 12px;
-        font-size:.7rem;
-      }
-      body.game-active .cutin-box{
-        min-width:92vw;
-        padding:22px 12px;
-        border-radius:17px;
-      }
-      body.game-active .cutin-main{font-size:clamp(1.7rem,11vw,3rem)}
-      body.game-active .cutin-route{font-size:1rem;padding:7px 20px}
-    }
-  
-    #myTurnPopup{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1900;
-      pointer-events:none;box-sizing:border-box;width:max-content;max-width:90vw;
-      padding:18px 30px;text-align:center;border:1px solid #e8c36a;border-radius:14px;
-      background:#101813f5;color:#fff5d7;box-shadow:0 8px 35px #000a,0 0 24px #d9b45835}
-    #myTurnPopup[hidden]{display:none}
-    #myTurnPopup span{display:block;color:#e8c36a;font-size:12px;font-weight:900;letter-spacing:.25em}
-    #myTurnPopup strong{display:block;margin-top:5px;font-size:clamp(19px,4vw,27px);font-weight:900}
-</style>
+  <link rel="stylesheet" href="/styles/game.css">
+  <link rel="stylesheet" href="/styles/rule-theater.css">
 </head>
 <body>
 <div class="app-bg"></div>
@@ -570,6 +104,15 @@
         </article>
       </div>
 
+      <div id="soloResumePanel" class="panel p24 hidden" style="margin-top:16px;border-color:rgba(216,184,90,.6)">
+        <div class="eyebrow">SAVED GAME</div>
+        <h3 style="margin:8px 0">中断したゲームがあります</h3>
+        <p class="mini">中断したゲームを遊ぼう！</p>
+        <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn gold" onclick="resumeSoloGame()">続きから再開 ▶</button>
+          <button class="btn dark" onclick="discardSoloGame()">保存データを削除</button>
+        </div>
+      </div>
       <div class="floor-head"><div><h3>CASINO FLOOR</h3><span>REWARDS & COLLECTION</span></div></div>
       <div class="floor-grid">
         <button class="floor-tile" onclick="openMission()"><span class="floor-symbol">✓</span><span class="floor-label">MISSION</span><span id="missionBadge" class="notify-badge hidden"></span></button>
@@ -621,8 +164,15 @@
       <div class="panel p24 meta-shell">
         <div class="section-head"><div class="copy"><div class="eyebrow">SYSTEM</div><h2>設定</h2><p>BGM・演出などブラウザ版の設定</p></div><button class="btn dark" onclick="showMenu()">‹ BACK</button></div>
         <div class="meta-card">
-          <div class="setting-row"><div><strong>野獣BGM</strong><div class="mini">野獣対象者がいる対戦中に専用BGMを再生</div></div><button id="bgmSwitch" class="switch" onclick="toggleBgm()" aria-label="BGM切替"></button></div>
-          <div class="setting-row"><div><strong>CPU演出</strong><div class="mini">思考・PLAY・PASS・7渡しをアプリ版と同じテンポで表示</div></div><span class="badge gold">ON</span></div>
+          <div class="setting-row"><div><strong>野獣BGM</strong><div class="mini">野獣対象者がいる対戦中に専用BGMを再生</div></div><button id="bgmSwitch" class="switch" onclick="toggleBgm()" aria-label="BGM切替" aria-pressed="true"></button></div>
+          <div class="setting-row" style="display:block">
+            <label for="homeBgmVolume"><strong>BGM音量</strong></label>
+            <div class="bgm-volume-controls">
+              <span aria-hidden="true">🔈</span>
+              <input id="homeBgmVolume" type="range" min="0" max="100" step="1" value="55" oninput="previewBgmVolume(this.value)" onchange="saveBgmVolume(this.value)" aria-label="ホームBGM音量">
+              <output id="homeBgmVolumeValue" for="homeBgmVolume">55%</output>
+            </div>
+          </div>
           <div class="mini" style="padding-top:12px">プロフィール・進捗・装備はこのブラウザに保存されます。</div>
         </div>
       </div>
@@ -637,6 +187,7 @@
         <div id="inviteNotice" class="form-section hidden" style="margin-bottom:14px;border-color:rgba(216,184,90,.4)">
           <div class="hud-title">ROOM INVITE DETECTED</div>
           <div id="inviteText"></div>
+          <button id="inviteSwitchButton" type="button" class="btn gold hidden" style="margin-top:10px" onclick="switchToInvitedRoom()">現在の部屋を退出して招待先へ参加</button>
         </div>
         <div class="form-grid">
           <div class="form-section">
@@ -645,7 +196,7 @@
             <button class="btn gold wide" onclick="createRoom()">通常マルチ ▶</button>
             <div style="height:8px"></div>
             <button class="btn red wide" onclick="createAllYajuRoom()">全員野獣チャレンジ ▶</button>
-            <p class="mini" style="margin:8px 2px 0">2～4人限定。全員の初期手札に8 + 10を保証。</p>
+            <p class="mini" style="margin:8px 2px 0">2～4人限定。みんなでやりますねすぎぃ！！</p>
           </div>
           <div class="form-section">
             <h3>JOIN ROOM</h3>
@@ -713,10 +264,34 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="shareRoomButton" class="btn dark" onclick="copyInvite()">招待リンクをコピー</button>
+            <button id="shuffleRoomButton" class="btn dark" onclick="shuffleRoomOrder()">順番をシャッフル</button>
             <button id="startRoomButton" class="btn gold" onclick="startRoomGame()">GAME START</button>
             <button class="btn dark" onclick="leaveRoom()">退出</button>
           </div>
         </div>
+        <div id="roomRuleSummary" class="form-section" style="margin:12px 0" aria-live="polite"></div>
+        <details id="roomRuleEditor" class="form-section hidden" style="margin-bottom:12px">
+          <summary class="room-rule-editor-summary">⚙ 対戦ルールを変更（オーナー専用）</summary>
+          <form id="roomRuleForm" onsubmit="saveRoomRules();return false;">
+            <p class="mini">ゲーム開始前のみ変更できます。変更後は参加者全員に反映されます。</p>
+            <label>ジョーカー
+              <select id="roomRuleJokerCount">
+                <option value="0">0枚</option><option value="1">1枚</option><option value="2">2枚</option>
+              </select>
+            </label>
+            <div class="rule-grid" style="margin-top:12px">
+              <label class="rule"><input type="checkbox" id="roomRuleRevolution"> 革命</label>
+              <label class="rule"><input type="checkbox" id="roomRuleEightCut" onchange="syncRoomRuleDependencies()"> 8切り</label>
+              <label class="rule"><input type="checkbox" id="roomRuleMarkLock"> マーク縛り</label>
+              <label class="rule"><input type="checkbox" id="roomRuleSevenTransfer"> 7渡し</label>
+              <label class="rule"><input type="checkbox" id="roomRuleYaju" onchange="syncRoomRuleDependencies()"> 野獣ルール</label>
+              <label class="rule"><input type="checkbox" id="roomRuleJackBack"> Jバック</label>
+              <label class="rule"><input type="checkbox" id="roomRuleForbiddenFinish"> 禁止上がり</label>
+            </div>
+            <p id="roomRuleConstraint" class="mini"></p>
+            <button type="submit" id="roomRuleSaveButton" class="btn gold wide">ルールを保存する</button>
+          </form>
+        </details>
         <div id="roomPlayers" class="players"></div>
       </div>
     </section>
@@ -724,8 +299,10 @@
     <section id="gameScreen" class="screen hidden">
       <div class="game-layout">
         <div class="panel table-panel">
+          <div id="turnOrder" class="turn-order" aria-label="プレイヤーの進行順"></div>
           <div id="opponents" class="opponents"></div>
           <div class="felt">
+            <div id="fieldEffects" class="field-effects" role="status" aria-label="場の特殊状態"></div>
             <div id="field" class="field"></div>
           </div>
           <div class="hand-wrap">
@@ -734,8 +311,15 @@
               <div id="handCount" class="status-pill">0 CARDS</div>
             </div>
             <div id="hand" class="hand"></div>
+            <div id="spectatorPanel" class="spectator-panel hidden">
+              <div class="spectator-heading">♛ 観戦モード</div>
+              <div class="mini">プレイヤーを選択すると手札を確認できます</div>
+              <div id="spectatorTabs" class="spectator-tabs"></div>
+              <div id="spectatorCards" class="spectator-cards"></div>
+            </div>
             <div class="actions">
               <button id="passButton" class="btn dark" onclick="passTurn()">PASS</button>
+              <button id="autoPassButton" class="btn dark auto-pass-toggle" onclick="toggleAutoPass()" aria-pressed="true" title="出せるカードがない時に自動でパス">AUTO PASS ON</button>
               <button id="playButton" class="btn gold" onclick="playCards()">PLAY ▶</button>
             </div>
           </div>
@@ -744,9 +328,27 @@
           <div class="hud-title">MATCH STATUS</div>
           <div id="turnBanner" class="turn-banner">WAITING...</div>
           <div id="rulePills" class="rules"></div>
+          <button id="ruleTheaterOpen" class="btn gold wide" type="button" onclick="openRuleTheater()" style="margin-top:9px">♛ 3D RULE MANUAL</button>
           <div id="transferNotice" class="form-section hidden" style="margin-top:12px"></div>
+          <button id="soloSuspendButton" class="btn dark wide hidden" style="margin-top:10px" onclick="suspendSoloGame()">保存してメニューへ戻る</button>
+          <details class="game-bgm-controls" id="gameBgmControls">
+            <summary>♫ BGM設定 <span id="gameBgmSummaryValue">55%</span></summary>
+            <div class="setting-row">
+              <span>BGM再生</span>
+              <button id="gameBgmSwitch" class="switch" onclick="toggleBgm()" aria-label="対戦中BGM切替" aria-pressed="true"></button>
+            </div>
+            <div class="bgm-volume-controls">
+              <span aria-hidden="true">🔈</span>
+              <input id="gameBgmVolume" type="range" min="0" max="100" step="1" value="55" oninput="previewBgmVolume(this.value)" onchange="saveBgmVolume(this.value)" aria-label="対戦中BGM音量">
+              <output id="gameBgmVolumeValue" for="gameBgmVolume">55%</output>
+            </div>
+          </details>
           <div class="hud-title" style="margin-top:16px">PLAY LOG</div>
           <div id="playLog" class="play-log"></div>
+          <details id="mobilePlayLog" class="mobile-play-log">
+            <summary><span>PLAY LOG</span><span id="mobilePlayLogPreview" class="mobile-play-log-preview">履歴なし</span></summary>
+            <div id="mobilePlayLogList" class="mobile-play-log-list"></div>
+          </details>
           <button id="leaveAfterGameButton" class="btn gold wide hidden" style="margin-top:12px" onclick="leaveRoom()">RETURN TO LOUNGE ▶</button>
         </aside>
       </div>
@@ -762,22 +364,88 @@
           <button id="retryResultButton" class="btn dark hidden" onclick="retryCloudResult()">クラウド保存を再試行</button>
         </div>
         <div id="resultList" class="result-list"></div>
-        <button class="btn gold wide" style="margin-top:16px" onclick="leaveRoom()">RETURN TO LOUNGE ▶</button>
+        <div id="rematchResultActions" class="hidden" style="margin-top:16px">
+          <p id="rematchResultNotice" class="subtitle">対戦終了後も部屋と参加者は維持されます。</p>
+          <button id="prepareRematchButton" class="btn gold wide hidden" onclick="prepareRematch()">同じ部屋で続ける ▶</button>
+        </div>
+        <button class="btn dark wide" style="margin-top:12px" onclick="leaveRoom()">部屋を退出する</button>
       </div>
     </section>
   </main>
 </div>
 
 <div id="toast" class="toast hidden"></div>
+<div id="sevenReceivedDialog" class="seven-received-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="sevenReceivedTitle">
+  <div class="seven-received-panel">
+    <div class="eyebrow">7 TRANSFER</div>
+    <h2 id="sevenReceivedTitle">カードを受け取りました</h2>
+    <div id="sevenReceivedSource" class="mini"></div>
+    <div id="sevenReceivedCards" class="seven-received-cards"></div>
+    <button type="button" class="btn gold wide" onclick="closeSevenReceivedDialog()">確認して閉じる</button>
+  </div>
+</div>
+
+
+<div id="finishCelebration" class="finish-celebration hidden" role="status" aria-live="polite">
+  <div class="finish-celebration-box">
+    <div class="finish-celebration-title">♛ 上がり！</div>
+    <div id="finishCelebrationRank" class="finish-celebration-sub"></div>
+    <div class="finish-celebration-sub">SPECTATOR MODE</div>
+  </div>
+</div>
+
+<button type="button" id="yourTurnNotice" class="your-turn-notice hidden"
+  aria-label="君の番です。画面を押すと閉じます" onclick="TurnNotice.dismiss()">
+  <span class="your-turn-notice-card">
+    <span class="your-turn-notice-icon" aria-hidden="true">♠ ♦ ♣ ♥</span>
+    <span class="your-turn-notice-title">君の番です</span>
+  </span>
+</button>
 
 <div id="cpuActionOverlay" class="cpu-overlay hidden" aria-live="polite">
   <div id="cpuThinking" class="cpu-thinking hidden"></div>
   <div id="cpuActionStage"></div>
 </div>
 
-<div id="myTurnPopup" role="status" aria-live="polite" hidden>
-  <span>YOUR TURN</span>
-  <strong>あなたの番です！</strong>
+
+<div id="ruleTheater" class="rule-theater hidden" role="dialog" aria-modal="true" aria-labelledby="ruleTheaterTitle">
+  <div class="rule-theater-panel">
+    <div class="rule-theater-head">
+      <div><div class="eyebrow">YAJU RULE THEATER</div><h2 id="ruleTheaterTitle">ルール図鑑</h2></div>
+      <button type="button" class="btn dark" onclick="closeRuleTheater()">✕ CLOSE</button>
+    </div>
+    <div id="ruleTheaterTabs" class="rule-theater-nav" aria-label="ルール一覧"></div>
+    <div id="ruleTheaterScene" class="rule-theater-scene">
+      <div class="rule-theater-kicker">HOW TO ACTIVATE</div>
+      <div class="rule-theater-burst" id="ruleTheaterBurst"></div>
+      <div class="rule-theater-sparks" id="ruleTheaterSparks"></div>
+      <div class="rule-theater-grid">
+        <div id="ruleTheaterBefore" class="rule-theater-zone before">
+          <div class="rule-theater-zone-label">出すカード</div>
+          <div class="rule-theater-cards"></div>
+        </div>
+        <div class="rule-theater-center">
+          <div id="ruleTheaterImpact" class="rule-theater-impact"></div>
+          <div id="ruleTheaterResult" class="rule-theater-result"></div>
+        </div>
+        <div id="ruleTheaterAfter" class="rule-theater-zone after">
+          <div class="rule-theater-zone-label">出した後の場</div>
+          <div class="rule-theater-cards"></div>
+        </div>
+      </div>
+    </div>
+    <div class="rule-theater-bottom">
+      <div class="rule-theater-description">
+        <strong id="ruleTheaterSummary"></strong>
+        <div id="ruleTheaterDetail"></div>
+      </div>
+      <div class="rule-theater-controls">
+        <span id="ruleTheaterStep" class="rule-theater-step"></span>
+        <button class="btn dark" type="button" onclick="replayRuleTheater()">↻ REPLAY</button>
+        <button class="btn gold" type="button" onclick="nextRuleTheater()">NEXT ▶</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="cutin" class="cutin hidden">
@@ -792,1571 +460,10 @@
 
 <audio id="yajuBgm" src="/assets/audio/yaju_bgm.mp3" preload="auto" loop></audio>
 
-<script>
-'use strict';
-
-const PROGRESS_KEY='yaju.pc.progress.v1';
-const COSMETICS=[
-  {id:'avatar_business',name:'ビジネススーツの野獣',category:'AVATAR',symbol:'♛',description:'恒常アバターカード。落ち着いたスーツスタイル。'},
-  {id:'frame_silver_line',name:'シルバーライン',category:'FRAME',symbol:'◇',description:'シンプルな銀色プロフィールフレーム。'},
-  {id:'card_classic_red',name:'クラシックレッド',category:'CARD_SKIN',symbol:'♠',description:'赤を基調にしたクラシックなトランプスキン。'},
-  {id:'effect_soft_glow',name:'ソフトグロー',category:'EFFECT',symbol:'✦',description:'カード提出時に淡く光るシンプルなプレイエフェクト。'}
-];
-let progress=loadProgress();
-let firebaseWebEnabled=false;
-let maintenanceVisible=false;
-let maintenancePollRunning=false;
-let cloudResultInFlight=null;
-let cloudResultSavedRoomId=null;
-let csrfToken = '';
-let roomId = localStorage.getItem('yaju.pc.roomId') || '';
-let playerName = localStorage.getItem('yaju.pc.playerName') || progress.displayName || '';
-let selected = new Set();
-let currentState = null;
-let socket = null;
-let reconnectTimer = null;
-let pollTimer = null;
-let setupMode = 'solo';
-let lastEventId = Number(sessionStorage.getItem('yaju.pc.lastEventId') || 0);
-let cutinBusy = false;
-let cpuSequenceRunning = false;
-let cpuSequenceToken = 0;
-let collectionCategory='AVATAR';
-const cutinQueue = [];
-const playLog = [];
-/* Presentation only: never changes the authoritative game state or action availability. */
-let myTurnPopupSeenKey=null;
-let myTurnPopupTimer=null;
-
-function myTurnPopupKey(state){
-  if(!state || !state.started || state.finished)return null;
-  const self=state.players.find(function(p){return p.self;});
-  if(!self || self.rank!=null || self.playerId!==state.currentPlayerId)return null;
-  const seven=state.sevenTransfer||{};
-  if(seven.pending && seven.sourcePlayerId===self.playerId)return null;
-  // A smaller hand also covers a new lead after an 8-cut without a player change.
-  return JSON.stringify([state.roomId,self.playerId,self.handCount]);
-}
-
-function hideMyTurnPopup(){
-  if(myTurnPopupTimer!==null)clearTimeout(myTurnPopupTimer);
-  myTurnPopupTimer=null;
-  byId('myTurnPopup').hidden=true;
-}
-
-function resetMyTurnPopup(){
-  hideMyTurnPopup();
-  myTurnPopupSeenKey=null;
-}
-
-function updateMyTurnPopup(state){
-  if(byId('gameScreen').classList.contains('hidden') || !roomId || !state || state.roomId!==roomId){
-    resetMyTurnPopup();
-    return;
-  }
-  const key=myTurnPopupKey(state);
-  if(key===null){resetMyTurnPopup();return;}
-  if(cpuSequenceRunning || cutinBusy || cutinQueue.length){
-    hideMyTurnPopup();
-    return;
-  }
-  if(key===myTurnPopupSeenKey)return;
-  hideMyTurnPopup();
-  myTurnPopupSeenKey=key;
-  byId('myTurnPopup').hidden=false;
-  myTurnPopupTimer=setTimeout(hideMyTurnPopup,1500);
-}
-
-
-const screens = ['profileScreen','menuScreen','missionScreen','profileMetaScreen','collectionScreen','presentScreen','settingsScreen','multiScreen','setupScreen','roomScreen','gameScreen','resultScreen'];
-
-function localDateKey(){
-  const now=new Date();
-  const y=now.getFullYear();
-  const m=String(now.getMonth()+1).padStart(2,'0');
-  const d=String(now.getDate()).padStart(2,'0');
-  return y+'-'+m+'-'+d;
-}
-
-function defaultProgress(){
-  const existingName=localStorage.getItem('yaju.pc.playerName')||'PLAYER';
-  return {
-    displayName:existingName,
-    profileConfigured:existingName!=='PLAYER',
-    totalExp:0,
-    inventory:{},
-    presents:[],
-    equippedAvatarId:null,
-    equippedFrameId:null,
-    equippedCardSkinId:null,
-    equippedEffectId:null,
-    stats:{totalMatches:0,wins:0,totalRank:0,yajuTargets:0,yajuSuccesses:0,challengeMatches:0,challengeWins:0},
-    daily:{date:localDateKey(),matchesPlayed:0,wins:0,challengePlayed:0,claimedMissionIds:[]},
-    seenMatches:[],
-    settings:{bgm:true}
-  };
-}
-
-function loadProgress(){
-  let value=defaultProgress();
-  try{
-    const raw=JSON.parse(localStorage.getItem(PROGRESS_KEY)||'null');
-    if(raw && typeof raw==='object'){
-      value=Object.assign(value,raw);
-      value.stats=Object.assign(defaultProgress().stats,raw.stats||{});
-      value.daily=Object.assign(defaultProgress().daily,raw.daily||{});
-      value.inventory=Object.assign({},raw.inventory||{});
-      value.presents=Array.isArray(raw.presents)?raw.presents:[];
-      value.seenMatches=Array.isArray(raw.seenMatches)?raw.seenMatches:[];
-      value.settings=Object.assign({bgm:true},raw.settings||{});
-    }
-  }catch(_){}
-  if(value.daily.date!==localDateKey()){
-    value.daily={date:localDateKey(),matchesPlayed:0,wins:0,challengePlayed:0,claimedMissionIds:[]};
-  }
-  return value;
-}
-
-function saveProgress(){
-  if(!firebaseWebEnabled)localStorage.setItem(PROGRESS_KEY,JSON.stringify(progress));
-}
-
-function expRequiredForLevel(level){return 100+Math.max(0,level-1)*50;}
-function levelFor(totalExp){
-  let remaining=Math.max(0,totalExp||0),level=1;
-  while(remaining>=expRequiredForLevel(level)){remaining-=expRequiredForLevel(level);level++;}
-  return level;
-}
-function expIntoLevel(totalExp){
-  let remaining=Math.max(0,totalExp||0),level=1;
-  while(remaining>=expRequiredForLevel(level)){remaining-=expRequiredForLevel(level);level++;}
-  return remaining;
-}
-function percent(num,den){return den?((num*100/den).toFixed(1)+'%'):'0.0%';}
-function averageRank(){return progress.stats.totalMatches?(progress.stats.totalRank/progress.stats.totalMatches).toFixed(2):'—';}
-
-function missionViews(){
-  const d=progress.daily;
-  const claimed=new Set(d.claimedMissionIds||[]);
-  return [
-    {id:'play_3',title:'対戦を3回完了する',progress:d.matchesPlayed,target:3,itemId:'frame_silver_line',itemName:'シルバーライン',claimed:claimed.has('play_3')},
-    {id:'win_1',title:'1回大富豪になる',progress:d.wins,target:1,itemId:'card_classic_red',itemName:'クラシックレッド',claimed:claimed.has('win_1')},
-    {id:'challenge_1',title:'やりますねぇ！チャレンジを1回プレイ',progress:d.challengePlayed,target:1,itemId:'avatar_business',itemName:'ビジネススーツの野獣',claimed:claimed.has('challenge_1')}
-  ].map(function(m){m.completed=m.progress>=m.target;m.claimable=m.completed&&!m.claimed;return m;});
-}
-
-function renderMenuMeta(){
-  if(!byId('menuLevel'))return;
-  const level=levelFor(progress.totalExp);
-  byId('menuLevel').textContent=level;
-  byId('menuExpText').textContent=expIntoLevel(progress.totalExp)+' / '+expRequiredForLevel(level)+' EXP';
-  const missionCount=missionViews().filter(function(m){return m.claimable;}).length;
-  const missionBadge=byId('missionBadge');
-  missionBadge.textContent=missionCount;
-  missionBadge.classList.toggle('hidden',missionCount===0);
-  const presentBadge=byId('presentBadge');
-  presentBadge.textContent=progress.presents.length;
-  presentBadge.classList.toggle('hidden',progress.presents.length===0);
-}
-
-function earnedExp(rank,yajuTarget,yajuSuccess){
-  const placement=rank===1?50:(rank===2?30:(rank===3?15:0));
-  return 20+placement+(yajuTarget?10:0)+(yajuSuccess?81:0);
-}
-
-function recordMatchProgress(state){
-  if(firebaseWebEnabled)return null;
-  if(!state || !state.finished || progress.seenMatches.includes(state.roomId))return null;
-  const self=state.players.find(function(p){return p.self;});
-  if(!self || !self.rank)return null;
-  const yajuTarget=self.yajuStatus && self.yajuStatus!=='NONE';
-  const yajuSuccess=self.yajuStatus==='COMPLETED';
-  const challenge=state.gameMode==='YAJU_CHALLENGE' || state.gameMode==='MULTI_YAJU_CHALLENGE';
-  const earned=earnedExp(self.rank,!!yajuTarget,yajuSuccess);
-
-  progress.totalExp+=earned;
-  progress.stats.totalMatches++;
-  progress.stats.wins+=self.rank===1?1:0;
-  progress.stats.totalRank+=self.rank;
-  progress.stats.yajuTargets+=yajuTarget?1:0;
-  progress.stats.yajuSuccesses+=yajuSuccess?1:0;
-  progress.stats.challengeMatches+=challenge?1:0;
-  progress.stats.challengeWins+=challenge&&self.rank===1?1:0;
-  progress.daily.matchesPlayed++;
-  progress.daily.wins+=self.rank===1?1:0;
-  progress.daily.challengePlayed+=challenge?1:0;
-  progress.seenMatches.push(state.roomId);
-  progress.seenMatches=progress.seenMatches.slice(-200);
-  saveProgress();
-  return earned;
-}
-
-function byId(id){ return document.getElementById(id); }
-function showOnly(id){
-  screens.forEach(function(screenId){ byId(screenId).classList.toggle('hidden',screenId !== id); });
-  document.body.classList.toggle('game-active',id==='gameScreen');
-  if(id!=='gameScreen')resetMyTurnPopup();
-}
-function toast(text,error){
-  const el=byId('toast');
-  el.textContent=text;el.className='toast'+(error?' error':'');
-  clearTimeout(el._timer);
-  el._timer=setTimeout(function(){el.classList.add('hidden');},3200);
-}
-function esc(text){
-  return String(text == null ? '' : text)
-    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-    .replaceAll('"','&quot;').replaceAll("'",'&#039;');
-}
-
-async function api(url,options){
-  options=options||{};
-  const method=(options.method||'GET').toUpperCase();
-  const headers=Object.assign({'Content-Type':'application/json'},options.headers||{});
-  if(csrfToken && method!=='GET' && method!=='HEAD') headers['X-CSRF-Token']=csrfToken;
-  const res=await fetch(url,Object.assign({},options,{credentials:'same-origin',headers:headers}));
-  let data=null;
-  try{data=await res.json();}catch(_){}
-  if(res.status===503 && data && data.code==='MAINTENANCE')showMaintenance();
-  if(!res.ok) throw new Error(data && data.message ? data.message : 'HTTP '+res.status);
-  return data;
-}
-
-// メンテナンス画面を表示中もログイン情報・Firestoreデータを消去しない。
-function showMaintenance(){
-  maintenanceVisible=true;
-  closeRealtime();
-  byId('bootScreen').classList.add('hidden');
-  byId('titleScreen').classList.add('hidden');
-  byId('firebaseLogin').classList.add('hidden');
-  byId('appShell').classList.add('hidden');
-  byId('maintenanceScreen').classList.remove('hidden');
-}
-
-async function pollMaintenance(){
-  if(maintenancePollRunning)return;
-  maintenancePollRunning=true;
-  try{
-    const response=await fetch('/api/system/status',{cache:'no-store',credentials:'same-origin'});
-    if(!response.ok)return;
-    const status=await response.json();
-    if(status.mode==='MAINTENANCE')showMaintenance();
-    else if(maintenanceVisible && status.mode==='NORMAL')location.reload();
-    else if(status.mode==='DRAINING' && !maintenanceVisible){
-      byId('networkPill').textContent='● 更新準備中・新規対戦停止';
-    }
-  }catch(_){
-    // 一時的な切断では画面を消さず次回の確認を待つ。
-  }finally{
-    maintenancePollRunning=false;
-  }
-}
-
-// Firebaseが無効な間は従来のサーバーセッションで動作し、安全に段階移行する。
-async function bootstrap(){
-  try{
-    const status=await api('/api/system/status',{cache:'no-store'});
-    if(status.mode==='MAINTENANCE'){showMaintenance();return;}
-    const version=await api('/api/version',{cache:'no-store'});
-    byId('networkPill').textContent='● WEB '+String(version.buildSha||'unknown').slice(0,12);
-    const config=await api('/api/config/firebase',{cache:'no-store'});
-    firebaseWebEnabled=Boolean(config.enabled);
-    if(firebaseWebEnabled){
-      if(!config.apiKey || !config.authDomain || !config.projectId || !config.appId){
-        throw new Error('FirebaseのWeb設定が不足しています');
-      }
-      await loadFirebaseWebSdk();
-      firebase.initializeApp({
-        apiKey:config.apiKey,authDomain:config.authDomain,
-        projectId:config.projectId,appId:config.appId
-      });
-      byId('firebaseLogoutButton').classList.remove('hidden');
-      firebase.auth().onAuthStateChanged(async function(user){
-        if(!user){showGoogleLogin();return;}
-        try{await establishFirebaseSession(user);showTitleAfterLogin();}
-        catch(error){showGoogleLogin(error.message);}
-      });
-    }else{
-      const session=await api('/api/auth/session');
-      csrfToken=session.csrfToken||'';
-      showTitleAfterLogin();
-    }
-  }catch(error){
-    byId('bootScreen').innerHTML='<div>SERVER CONNECTION FAILED<br><small>'+esc(error.message)+'</small></div>';
-  }
-}
-
-function showTitleAfterLogin(){
-  if(maintenanceVisible)return;
-  byId('bootScreen').classList.add('hidden');
-  byId('firebaseLogin').classList.add('hidden');
-  byId('titleScreen').classList.remove('hidden');
-  const invited=new URLSearchParams(location.search).get('room');
-  if(invited)localStorage.setItem('yaju.pc.inviteRoom',invited.toLowerCase());
-}
-
-function showGoogleLogin(message){
-  if(maintenanceVisible)return;
-  csrfToken='';
-  byId('bootScreen').classList.add('hidden');
-  byId('titleScreen').classList.add('hidden');
-  byId('appShell').classList.add('hidden');
-  byId('firebaseLogin').classList.remove('hidden');
-  byId('firebaseLoginMessage').textContent=message||'';
-}
-
-function loadFirebaseScript(url){
-  return new Promise(function(resolve,reject){
-    const script=document.createElement('script');
-    script.src=url;script.onload=resolve;script.onerror=function(){reject(new Error('認証ライブラリの読込に失敗しました'));};
-    document.head.appendChild(script);
-  });
-}
-
-async function loadFirebaseWebSdk(){
-  // 使用するFirebase SDKは明示バージョン固定にする。
-  await loadFirebaseScript('https://www.gstatic.com/firebasejs/12.5.0/firebase-app-compat.js');
-  await loadFirebaseScript('https://www.gstatic.com/firebasejs/12.5.0/firebase-auth-compat.js');
-}
-
-async function establishFirebaseSession(user){
-  const idToken=await user.getIdToken();
-  const previousUid=sessionStorage.getItem('yaju.pc.firebaseUid');
-  if(previousUid && previousUid!==user.uid){
-    // 別アカウントのルーム・プロフィール・保存状態は引き継がない。
-    roomId='';
-    currentState=null;
-    playerName='';
-    progress=defaultProgress();
-    localStorage.removeItem('yaju.pc.roomId');
-    cloudResultSavedRoomId=null;
-  }
-  csrfToken='';
-  const response=await api('/api/auth/firebase/session',{
-    method:'POST',body:JSON.stringify({idToken:idToken})
-  });
-  csrfToken=response.csrfToken;
-  sessionStorage.setItem('yaju.pc.csrfToken',csrfToken);
-  await loadFirebaseProgress();
-  sessionStorage.setItem('yaju.pc.firebaseUid',user.uid);
-}
-
-// Firestoreが正本。旧データの移行はアカウント確認後に一度だけ実施する。
-async function loadFirebaseProgress(){
-  const response=await api('/api/users/me/progress');
-  if(response.exists){
-    applyFirebaseProgress(response.progress);
-    return;
-  }
-  const alreadyMigrated=Boolean(localStorage.getItem('yaju.pc.legacyMigratedUid'));
-  const hasLegacy=!alreadyMigrated && Boolean(localStorage.getItem(PROGRESS_KEY));
-  const importLegacy=hasLegacy && window.confirm(
-    'このブラウザに旧ゲームデータがあります。現在のGoogleアカウントへ引き継ぎますか？');
-  const source=importLegacy?loadProgress():Object.assign(defaultProgress(),{
-    displayName:'PLAYER',profileConfigured:false
-  });
-  const imported=await api('/api/users/me/progress/migrate',{
-    method:'POST',body:JSON.stringify(source)
-  });
-  if(importLegacy){
-    localStorage.setItem('yaju.pc.legacyMigratedUid',firebase.auth().currentUser.uid);
-  }
-  applyFirebaseProgress(imported.progress);
-}
-
-function applyFirebaseProgress(cloudProgress){
-  progress=Object.assign(defaultProgress(),cloudProgress||{});
-  progress.stats=Object.assign(defaultProgress().stats,progress.stats||{});
-  progress.inventory=Object.assign({},progress.inventory||{});
-  progress.presents=Array.isArray(progress.presents)?progress.presents:[];
-  progress.daily=Object.assign(defaultProgress().daily,progress.daily||{});
-  if(progress.daily.date!==localDateKey()){
-    progress.daily={date:localDateKey(),matchesPlayed:0,wins:0,
-      challengePlayed:0,claimedMissionIds:[]};
-  }
-  playerName=progress.displayName||'';
-  byId('profileName').value=playerName;
-  byId('menuPlayerName').textContent=playerName;
-}
-
-async function cloudUpdate(path,method,payload){
-  const currentUid=firebase.auth().currentUser?.uid;
-  if(!currentUid || sessionStorage.getItem('yaju.pc.firebaseUid')!==currentUid){
-    throw new Error('Googleログインをやり直してください');
-  }
-  const response=await api('/api/users/me'+path,{
-    method:method,body:payload===undefined?undefined:JSON.stringify(payload)
-  });
-  if(firebase.auth().currentUser?.uid!==currentUid){
-    throw new Error('アカウントが変更されました。もう一度操作してください');
-  }
-  applyFirebaseProgress(response.progress);
-  return response.progress;
-}
-
-async function recordCloudResult(state){
-  const self=state.players.find(function(player){return player.self;});
-  if(!self || !self.rank || cloudResultSavedRoomId===state.roomId)return;
-  // WebSocketやポーリングによる結果画面の再描画で、同じ保存要求を連打しない。
-  if(cloudResultInFlight===state.roomId)return;
-  cloudResultInFlight=state.roomId;
-  try{
-    await cloudUpdate('/matches/'+encodeURIComponent(state.roomId)+'/record','POST');
-    cloudResultSavedRoomId=state.roomId;
-    const target=self.yajuStatus&&self.yajuStatus!=='NONE';
-    const success=self.yajuStatus==='COMPLETED';
-    byId('resultExp').textContent='+'+earnedExp(self.rank,!!target,success)+' EXP（クラウド保存済）';
-    byId('retryResultButton').classList.add('hidden');
-  }catch(error){
-    byId('resultExp').textContent='戦績を保存できませんでした：'+error.message;
-    byId('retryResultButton').classList.remove('hidden');
-  }finally{
-    cloudResultInFlight=null;
-  }
-}
-
-function retryCloudResult(){
-  if(currentState && currentState.finished)recordCloudResult(currentState);
-}
-
-async function signInGoogle(){
-  const button=byId('googleLoginButton');
-  button.disabled=true;
-  try{
-    const provider=new firebase.auth.GoogleAuthProvider();
-    await firebase.auth().signInWithPopup(provider);
-    // 認証確定後のデータ取得・画面遷移はonAuthStateChangedで行う。
-  }catch(error){
-    showGoogleLogin(error.message||'ログインできませんでした');
-  }finally{button.disabled=false;}
-}
-
-async function signOutGoogle(){
-  try{
-    await api('/api/auth/logout',{method:'POST'});
-    await firebase.auth().signOut();
-    roomId='';currentState=null;selected.clear();
-    localStorage.removeItem('yaju.pc.roomId');
-    sessionStorage.removeItem('yaju.pc.csrfToken');
-    sessionStorage.removeItem('yaju.pc.firebaseUid');
-    csrfToken='';
-    cloudResultSavedRoomId=null;
-    progress=defaultProgress();
-    playerName='';
-    showGoogleLogin();
-  }catch(error){toast(error.message,true);}
-}
-
-function startFromTitle(){
-  if(maintenanceVisible)return;
-  byId('titleScreen').classList.add('hidden');
-  byId('appShell').classList.remove('hidden');
-  if(!playerName || !progress.profileConfigured){
-    showOnly('profileScreen');
-    return;
-  }
-  restoreOrMenu();
-}
-
-async function saveProfile(){
-  const value=byId('profileName').value.trim();
-  if(!value){toast('プレイヤー名を入力してください',true);return;}
-  if(value.length>20){toast('プレイヤー名は20文字以内です',true);return;}
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/profile','PATCH',{displayName:value});}
-    catch(error){toast(error.message,true);return;}
-  }
-  playerName=value;
-  progress.displayName=value;
-  progress.profileConfigured=true;
-  saveProgress();
-  if(!firebaseWebEnabled)localStorage.setItem('yaju.pc.playerName',playerName);
-  byId('menuPlayerName').textContent=playerName;
-  restoreOrMenu();
-}
-
-async function restoreOrMenu(){
-  byId('menuPlayerName').textContent=playerName;
-  if(roomId){
-    try{
-      const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/state');
-      currentState=state;
-      render(state);
-      connectSocket();
-      return;
-    }catch(_){
-      roomId='';
-      localStorage.removeItem('yaju.pc.roomId');
-    }
-  }
-  showMenu();
-}
-
-function showMenu(){
-  cancelCpuSequence();
-  closeRealtime();
-  stopYajuBgm();
-  currentState=null;selected.clear();
-  history.replaceState({},'',location.pathname);
-  if(progress.daily.date!==localDateKey()){
-    progress.daily={date:localDateKey(),matchesPlayed:0,wins:0,challengePlayed:0,claimedMissionIds:[]};
-    saveProgress();
-  }
-  byId('menuPlayerName').textContent=playerName;
-  renderMenuMeta();
-  showOnly('menuScreen');
-}
-
-function openMission(){
-  renderMission();
-  showOnly('missionScreen');
-}
-
-function renderMission(){
-  const list=byId('missionList');list.innerHTML='';
-  missionViews().forEach(function(m){
-    const row=document.createElement('div');
-    row.className='mission-row'+(m.completed?' complete':'');
-    const ratio=Math.min(100,Math.round(m.progress*100/m.target));
-    row.innerHTML='<div class="mission-head"><strong>'+esc(m.title)+'</strong><span style="color:var(--gold);font-weight:1000">'+Math.min(m.progress,m.target)+' / '+m.target+'</span></div>'+
-      '<div class="progress-track"><div class="progress-fill" style="width:'+ratio+'%"></div></div>'+
-      '<div class="reward-box">報酬 ◆ '+esc(m.itemName)+' ×1</div>';
-    if(m.claimed){
-      const status=document.createElement('div');status.className='mini';status.style.color='#78d6a1';status.textContent='プレゼントBOXへ送付済み';row.appendChild(status);
-    }else if(m.claimable){
-      const button=document.createElement('button');button.className='btn gold';button.textContent='報酬を受け取る';button.onclick=function(){claimMission(m.id);};row.appendChild(button);
-    }else{
-      const status=document.createElement('div');status.className='mini';status.textContent='進行中';row.appendChild(status);
-    }
-    list.appendChild(row);
-  });
-}
-
-async function claimMission(id){
-  const mission=missionViews().find(function(m){return m.id===id;});
-  if(!mission || !mission.claimable)return;
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/missions/'+encodeURIComponent(id)+'/claim','POST');
-      renderMission();renderMenuMeta();toast('プレゼントBOXへ送りました');}
-    catch(error){toast(error.message,true);}
-    return;
-  }
-  const presentId='mission:'+progress.daily.date+':'+mission.id;
-  if(!progress.presents.some(function(p){return p.id===presentId;})){
-    progress.presents.push({id:presentId,title:'ミッション達成報酬',itemId:mission.itemId,itemName:mission.itemName,quantity:1,source:mission.title});
-  }
-  progress.daily.claimedMissionIds.push(id);
-  saveProgress();renderMission();renderMenuMeta();toast('プレゼントBOXへ送りました');
-}
-
-function openProfile(){
-  renderProfile();
-  showOnly('profileMetaScreen');
-}
-
-function cosmeticName(id){const item=COSMETICS.find(function(x){return x.id===id;});return item?item.name:'未設定';}
-
-function renderProfile(){
-  const level=levelFor(progress.totalExp);
-  const current=expIntoLevel(progress.totalExp),required=expRequiredForLevel(level);
-  byId('profileEditName').value=playerName;
-  byId('profileSummary').innerHTML='<div class="player-head"><span class="player-avatar active" style="width:66px;height:66px;flex-basis:66px"><span class="avatar-fallback">♛</span></span>'+
-    '<div style="flex:1"><div style="font-size:1.4rem;font-weight:1000">'+esc(playerName)+'</div><div class="mini">PC BROWSER PROFILE</div></div>'+
-    '<div class="level-badge">Lv.'+level+'</div></div>'+
-    '<div class="progress-track" style="margin-top:14px"><div class="progress-fill" style="width:'+Math.min(100,current*100/required)+'%"></div></div>'+
-    '<div class="mini" style="margin-top:6px">'+current+' / '+required+' EXP</div>';
-  byId('profileStats').innerHTML=statHtml('対戦',progress.stats.totalMatches)+statHtml('勝率',percent(progress.stats.wins,progress.stats.totalMatches))+statHtml('平均順位',averageRank())+
-    statHtml('野獣対象',progress.stats.yajuTargets)+statHtml('野獣成功',progress.stats.yajuSuccesses)+statHtml('成功率',percent(progress.stats.yajuSuccesses,progress.stats.yajuTargets));
-  byId('challengeStats').innerHTML=statHtml('挑戦',progress.stats.challengeMatches)+statHtml('1位',progress.stats.challengeWins)+statHtml('勝率',percent(progress.stats.challengeWins,progress.stats.challengeMatches));
-  byId('equipmentList').innerHTML=equipmentHtml('アバター',progress.equippedAvatarId)+equipmentHtml('フレーム',progress.equippedFrameId)+
-    equipmentHtml('トランプ',progress.equippedCardSkinId)+equipmentHtml('エフェクト',progress.equippedEffectId);
-}
-
-function statHtml(label,value){return '<div class="stat"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span></div>';}
-function equipmentHtml(label,id){return '<div class="equipment-row"><span>'+esc(label)+'</span><strong>'+esc(cosmeticName(id))+'</strong></div>';}
-
-async function saveProfileFromMeta(){
-  const value=byId('profileEditName').value.trim();
-  if(!value){toast('プレイヤー名を入力してください',true);return;}
-  if(value.length>20){toast('プレイヤー名は20文字以内です',true);return;}
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/profile','PATCH',{displayName:value});}
-    catch(error){toast(error.message,true);return;}
-  }
-  playerName=value;progress.displayName=value;progress.profileConfigured=true;
-  if(!firebaseWebEnabled)localStorage.setItem('yaju.pc.playerName',value);
-  saveProgress();
-  renderProfile();renderMenuMeta();toast('プレイヤー名を保存しました');
-}
-
-function openCollection(category){
-  if(category)collectionCategory=category;
-  renderCollection();
-  showOnly('collectionScreen');
-}
-
-function renderCollection(){
-  const labels={AVATAR:'アバター',FRAME:'フレーム',CARD_SKIN:'トランプ',EFFECT:'エフェクト'};
-  const tabs=byId('collectionTabs');tabs.innerHTML='';
-  Object.keys(labels).forEach(function(category){
-    const button=document.createElement('button');
-    button.className='btn '+(collectionCategory===category?'gold':'dark');
-    button.textContent=labels[category];
-    button.onclick=function(){collectionCategory=category;renderCollection();};
-    tabs.appendChild(button);
-  });
-
-  const list=byId('collectionList');list.innerHTML='';
-  COSMETICS.filter(function(item){return item.category===collectionCategory;}).forEach(function(item){
-    const count=progress.inventory[item.id]||0;
-    const equipped=isEquipped(item);
-    const row=document.createElement('div');
-    row.className='collection-row'+(!count?' locked':'')+(equipped?' equipped':'');
-    row.innerHTML='<div class="collection-head"><div class="collection-icon">'+(count?item.symbol:'🔒')+'</div><div style="flex:1"><strong>'+esc(item.name)+'</strong><div class="mini">'+esc(item.description)+'</div></div></div>'+
-      (count>1?'<div class="mini" style="color:var(--gold)">所持 ×'+count+'</div>':'');
-    const status=document.createElement('div');
-    if(equipped){status.textContent='装備中';status.style.color='#78d6a1';status.style.fontWeight='1000';}
-    else if(count){const button=document.createElement('button');button.className='btn dark';button.textContent='装備';button.onclick=function(){equipCosmetic(item.id);};status.appendChild(button);}
-    else status.textContent='未所持';
-    row.appendChild(status);list.appendChild(row);
-  });
-  const total=COSMETICS.filter(function(item){return (progress.inventory[item.id]||0)>0;}).length;
-  byId('collectionCount').textContent='COLLECTED  '+total+' / '+COSMETICS.length;
-}
-
-function isEquipped(item){
-  return (item.category==='AVATAR'&&progress.equippedAvatarId===item.id) ||
-    (item.category==='FRAME'&&progress.equippedFrameId===item.id) ||
-    (item.category==='CARD_SKIN'&&progress.equippedCardSkinId===item.id) ||
-    (item.category==='EFFECT'&&progress.equippedEffectId===item.id);
-}
-
-async function equipCosmetic(id){
-  const item=COSMETICS.find(function(x){return x.id===id;});
-  if(!item || !(progress.inventory[id]>0)){toast('未所持のアイテムは装備できません',true);return;}
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/equipment','POST',{itemId:id});
-      renderCollection();toast(item.name+'を装備しました');}
-    catch(error){toast(error.message,true);}
-    return;
-  }
-  if(item.category==='AVATAR')progress.equippedAvatarId=id;
-  if(item.category==='FRAME')progress.equippedFrameId=id;
-  if(item.category==='CARD_SKIN')progress.equippedCardSkinId=id;
-  if(item.category==='EFFECT')progress.equippedEffectId=id;
-  saveProgress();renderCollection();toast(item.name+'を装備しました');
-}
-
-function openPresent(){
-  renderPresent();
-  showOnly('presentScreen');
-}
-
-function renderPresent(){
-  const button=byId('receiveAllButton');
-  button.classList.toggle('hidden',progress.presents.length===0);
-  button.textContent='すべて受け取る（'+progress.presents.length+'件）';
-  const list=byId('presentList');list.innerHTML='';
-  if(!progress.presents.length){
-    list.innerHTML='<div class="meta-card gold" style="text-align:center;padding:30px"><div style="font-size:2rem;color:var(--gold)">◇</div><div class="eyebrow">EMPTY</div><p class="subtitle">現在受け取れるプレゼントはありません。</p></div>';
-    return;
-  }
-  progress.presents.forEach(function(present){
-    const row=document.createElement('div');row.className='present-row';
-    row.innerHTML='<div class="present-head"><div class="collection-icon">◆</div><div style="flex:1"><strong>'+esc(present.title)+'</strong><div class="mini">'+esc(present.source)+'</div></div></div>'+
-      '<div class="reward-box">'+esc(present.itemName)+' <strong style="float:right;color:var(--gold)">×'+present.quantity+'</strong></div>';
-    const receive=document.createElement('button');receive.className='btn gold';receive.textContent='受け取る';receive.onclick=function(){receivePresent(present.id);};row.appendChild(receive);
-    list.appendChild(row);
-  });
-}
-
-async function receivePresent(id){
-  const index=progress.presents.findIndex(function(p){return p.id===id;});
-  if(index<0)return;
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/presents/'+encodeURIComponent(id)+'/receive','POST');
-      renderPresent();renderMenuMeta();toast('受け取りました');}
-    catch(error){toast(error.message,true);}
-    return;
-  }
-  const present=progress.presents[index];
-  progress.inventory[present.itemId]=(progress.inventory[present.itemId]||0)+(present.quantity||1);
-  progress.presents.splice(index,1);
-  saveProgress();renderPresent();renderMenuMeta();toast(present.itemName+'を受け取りました');
-}
-
-async function receiveAllPresents(){
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/presents/receive-all','POST');
-      renderPresent();renderMenuMeta();toast('すべて受け取りました');}
-    catch(error){toast(error.message,true);}
-    return;
-  }
-  progress.presents.slice().forEach(function(p){
-    progress.inventory[p.itemId]=(progress.inventory[p.itemId]||0)+(p.quantity||1);
-  });
-  const count=progress.presents.length;
-  progress.presents=[];
-  saveProgress();renderPresent();renderMenuMeta();toast(count+'件受け取りました');
-}
-
-function openSettings(){
-  renderSettings();
-  showOnly('settingsScreen');
-}
-function renderSettings(){byId('bgmSwitch').classList.toggle('on',progress.settings.bgm!==false);}
-async function toggleBgm(){
-  if(firebaseWebEnabled){
-    try{await cloudUpdate('/settings','PATCH',{bgm:progress.settings.bgm===false});}
-    catch(error){toast(error.message,true);return;}
-  }else{
-    progress.settings.bgm=progress.settings.bgm===false;
-    saveProgress();
-  }
-  renderSettings();
-  if(currentState)syncGameAudio(currentState);else if(progress.settings.bgm===false)stopYajuBgm();
-}
-
-function openMultiplayer(){
-  showOnly('multiScreen');
-  const invited=localStorage.getItem('yaju.pc.inviteRoom')||'';
-  if(invited){
-    byId('roomIdInput').value=invited;
-    byId('inviteNotice').classList.remove('hidden');
-    byId('inviteText').innerHTML='招待されたルーム <strong class="room-code">'+esc(invited)+'</strong> に参加できます。';
-  }else{
-    byId('inviteNotice').classList.add('hidden');
-  }
-}
-
-function openSetup(mode){
-  setupMode=mode;
-  const challenge=mode==='challenge';
-  byId('setupEyebrow').textContent=challenge?'YAJU CHALLENGE':'SOLO PLAY';
-  byId('setupTitle').textContent=challenge?'BEAST JACKPOT':'PRIVATE TABLE';
-  byId('setupDesc').textContent=challenge?'初期手札に8 + 10を保証。野獣上がりを狙う。':'CPU人数・難易度・特殊ルールを設定';
-  byId('setupStartButton').textContent=challenge?'CHALLENGE START ▶':'GAME START ▶';
-  byId('setupStartButton').className='btn '+(challenge?'red':'gold')+' wide';
-  byId('ruleYaju').checked=true;
-  if(challenge){
-    byId('ruleEightCut').checked=true;
-    byId('ruleEightCut').disabled=true;
-    byId('ruleYaju').disabled=true;
-  }else{
-    byId('ruleEightCut').disabled=false;
-    byId('ruleYaju').disabled=false;
-  }
-  showOnly('setupScreen');
-}
-
-function setupBody(){
-  return {
-    playerName:playerName,
-    cpuCount:Number(byId('cpuCount').value),
-    difficulty:byId('cpuDifficulty').value,
-    jokerCount:Number(byId('jokerCount').value),
-    revolution:byId('ruleRevolution').checked,
-    eightCut:setupMode==='challenge'?true:byId('ruleEightCut').checked,
-    markLock:byId('ruleMarkLock').checked,
-    sevenTransfer:byId('ruleSevenTransfer').checked,
-    yajuRule:setupMode==='challenge'?true:byId('ruleYaju').checked,
-    jackBack:byId('ruleJackBack').checked,
-    forbiddenFinish:byId('ruleForbidden').checked
-  };
-}
-
-async function startConfiguredGame(){
-  try{
-    cancelCpuSequence();
-    cutinQueue.length=0;
-    playLog.length=0;
-    cutinBusy=false;
-    lastEventId=0;
-    sessionStorage.setItem('yaju.pc.lastEventId','0');
-    const endpoint=setupMode==='challenge'?'/api/rooms/challenge':'/api/rooms/cpu';
-    const state=await api(endpoint,{method:'POST',body:JSON.stringify(setupBody())});
-    bindRoom(state.roomId);
-    currentState=state;
-    render(state);
-    connectSocket();
-  }catch(e){toast(e.message,true);}
-}
-
-async function createRoom(){
-  try{
-    const response=await api('/api/rooms',{method:'POST',body:JSON.stringify({playerName:playerName})});
-    bindRoom(response.roomId);
-    await refreshState();
-    connectSocket();
-  }catch(e){toast(e.message,true);}
-}
-
-async function createAllYajuRoom(){
-  try{
-    const response=await api('/api/rooms/multi-yaju',{method:'POST',body:JSON.stringify({playerName:playerName})});
-    bindRoom(response.roomId);
-    await refreshState();
-    connectSocket();
-  }catch(e){toast(e.message,true);}
-}
-
-async function joinRoom(){
-  try{
-    const id=byId('roomIdInput').value.trim().toLowerCase();
-    if(!id){toast('ルームIDを入力してください',true);return;}
-    const response=await api('/api/rooms/'+encodeURIComponent(id)+'/join',{
-      method:'POST',body:JSON.stringify({playerName:playerName})
-    });
-    localStorage.removeItem('yaju.pc.inviteRoom');
-    bindRoom(response.roomId);
-    await refreshState();
-    connectSocket();
-  }catch(e){toast(e.message,true);}
-}
-
-function bindRoom(id){
-  roomId=id;
-  localStorage.setItem('yaju.pc.roomId',roomId);
-  history.replaceState({},'',location.pathname+'?room='+encodeURIComponent(roomId));
-}
-
-async function refreshState(){
-  if(!roomId)return;
-  if(cpuSequenceRunning && isCpuGame(currentState))return;
-  try{
-    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/state');
-    currentState=state;
-    render(state);
-  }catch(e){
-    if(e.message.indexOf('指定された部屋')>=0 || e.message.indexOf('参加していません')>=0){
-      roomId='';localStorage.removeItem('yaju.pc.roomId');showMenu();
-    }else{
-      toast(e.message,true);
-    }
-  }
-}
-
-function startPolling(intervalMs){
-  if(pollTimer)clearInterval(pollTimer);
-  pollTimer=setInterval(refreshState,intervalMs);
-}
-
-function connectSocket(){
-  closeRealtime();
-  if(!roomId)return;
-  if(isCpuGame(currentState)){
-    byId('networkPill').textContent='● SOLO';
-    return;
-  }
-
-  // WebSocketが開けない環境でもゲーム進行を止めない。
-  // 接続結果に関係なく最初からREST同期を開始し、LIVE時だけ間隔を緩める。
-  startPolling(1500);
-
-  const protocol=location.protocol==='https:'?'wss:':'ws:';
-  const url=protocol+'//'+location.host+'/ws/game?roomId='+encodeURIComponent(roomId);
-  try{
-    socket=new WebSocket(url);
-    socket.onopen=function(){
-      byId('networkPill').textContent='● LIVE';
-      startPolling(5000);
-    };
-    socket.onmessage=function(ev){
-      try{
-        const message=JSON.parse(ev.data);
-        if(message.type==='STATE_CHANGED' || message.type==='CONNECTED') refreshState();
-      }catch(_){}
-    };
-    socket.onclose=function(){
-      byId('networkPill').textContent='○ SYNC';
-      startPolling(1500);
-      if(roomId) reconnectTimer=setTimeout(connectSocket,2500);
-    };
-    socket.onerror=function(){
-      byId('networkPill').textContent='○ SYNC';
-      startPolling(1500);
-      if(socket)socket.close();
-    };
-  }catch(_){
-    byId('networkPill').textContent='○ SYNC';
-    startPolling(1500);
-    if(roomId) reconnectTimer=setTimeout(connectSocket,2500);
-  }
-}
-
-function closeRealtime(){
-  if(reconnectTimer)clearTimeout(reconnectTimer);
-  reconnectTimer=null;
-  if(pollTimer)clearInterval(pollTimer);
-  pollTimer=null;
-  if(socket){
-    socket.onclose=null;
-    try{socket.close();}catch(_){}
-  }
-  socket=null;
-  byId('networkPill').textContent='● BROWSER';
-}
-
-async function startRoomGame(){
-  try{
-    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/start',{method:'POST'});
-    currentState=state;render(state);
-  }catch(e){toast(e.message,true);}
-}
-
-async function playCards(){
-  try{
-    if(cpuSequenceRunning)return;
-    if(!currentState)return;
-    const self=currentState.players.find(function(p){return p.self;});
-    if(!self)return;
-    const cards=Array.from(selected).sort(function(a,b){return a-b;}).map(function(index){return self.hand[index];});
-    if(!cards.length){toast('カードを選択してください',true);return;}
-    if(!isCurrentSelectionLegal(currentState)){toast('その組み合わせは今は出せません',true);return;}
-    const seven=currentState.sevenTransfer||{};
-    const transfer=seven.pending && seven.sourcePlayerId===self.playerId;
-    if(transfer && cards.length!==seven.cardCount){
-      toast('7渡しでは'+seven.cardCount+'枚選択してください',true);return;
-    }
-    const endpoint=transfer?'seven-transfer':'play';
-    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/'+endpoint,{
-      method:'POST',body:JSON.stringify({cards:cards})
-    });
-    selected.clear();currentState=state;render(state);
-  }catch(e){toast(e.message,true);}
-}
-
-async function passTurn(){
-  try{
-    if(cpuSequenceRunning)return;
-    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/pass',{method:'POST'});
-    selected.clear();currentState=state;render(state);
-  }catch(e){toast(e.message,true);}
-}
-
-async function leaveRoom(){
-  if(!roomId){showMenu();return;}
-  cancelCpuSequence();
-  try{
-    await api('/api/rooms/'+encodeURIComponent(roomId)+'/leave',{method:'POST'});
-  }catch(e){
-    if(currentState && currentState.started && !currentState.finished){toast(e.message,true);return;}
-  }
-  closeRealtime();
-  stopYajuBgm();
-  roomId='';currentState=null;selected.clear();
-  localStorage.removeItem('yaju.pc.roomId');
-  showMenu();
-}
-
-async function copyInvite(){
-  if(!roomId)return;
-  const url=location.origin+location.pathname+'?room='+encodeURIComponent(roomId);
-  try{
-    await navigator.clipboard.writeText(url);
-    toast('招待リンクをコピーしました');
-  }catch(_){
-    window.prompt('このURLを共有してください',url);
-  }
-}
-
-function render(state){
-  processEvents(state.events||[]);
-  syncGameAudio(state);
-  if(state.finished){renderResult(state);return;}
-  if(!state.started){renderRoom(state);return;}
-  renderGame(state);
-  maybeStartCpuSequence();
-}
-
-function renderRoom(state){
-  showOnly('roomScreen');
-  byId('roomCode').textContent=state.roomId;
-  const multiplayer=state.gameMode==='MULTIPLAYER' || state.gameMode==='MULTI_YAJU_CHALLENGE';
-  const allYaju=state.gameMode==='MULTI_YAJU_CHALLENGE';
-  byId('roomMeta').textContent=(allYaju?'ALL YAJU 2-4':'ONLINE')+' / '+state.players.length+(allYaju?'/4':'')+' PLAYERS';
-  byId('shareRoomButton').classList.toggle('hidden',!multiplayer);
-  byId('startRoomButton').classList.toggle('hidden',!state.host || !multiplayer);
-  byId('startRoomButton').textContent=allYaju?'ALL YAJU START':'GAME START';
-  byId('startRoomButton').disabled=state.players.length<2 || (allYaju && state.players.length>4);
-  const container=byId('roomPlayers');container.innerHTML='';
-  state.players.forEach(function(p){
-    const el=document.createElement('div');
-    el.className='player';
-    el.dataset.playerId=p.playerId;
-    el.innerHTML='<div class="player-head">'+avatarMarkup(p,state,false)+
-      '<div><strong>'+esc(p.playerName)+(p.self?' <span style="color:var(--gold)">YOU</span>':'')+'</strong>'+
-      '<div class="mini">'+(p.cpu?'CPU '+esc(p.cpuDifficulty||''):'PLAYER')+' / HAND '+p.handCount+'</div></div></div>';
-    container.appendChild(el);
-  });
-}
-
-function renderGame(state){
-  showOnly('gameScreen');
-  const self=state.players.find(function(p){return p.self;});
-  const opponents=state.players.filter(function(p){return !p.self;});
-  const myTurn=!!self && state.currentPlayerId===self.playerId;
-  byId('selfName').textContent=self?self.playerName:'';
-  byId('handCount').textContent=(self?self.handCount:0)+' CARDS';
-
-  const opp=byId('opponents');opp.innerHTML='';
-  opponents.forEach(function(p){
-    const el=document.createElement('div');
-    el.className='opponent'+(state.currentPlayerId===p.playerId?' active':'');
-    el.dataset.playerId=p.playerId;
-    const status=p.rank?'#'+p.rank:(p.passed?'PASS':(state.currentPlayerId===p.playerId?'● ACTIVE TURN':(p.cpu?(p.cpuDifficulty||'CPU'):'PLAYER')));
-    el.innerHTML='<div class="player-head">'+avatarMarkup(p,state,state.currentPlayerId===p.playerId)+
-      '<div style="min-width:0;flex:1"><strong>'+esc(p.playerName)+'</strong><div class="mini">'+esc(status)+'</div></div></div>'+
-      '<div class="opponent-hand">'+backCards(p.handCount)+'</div>'+
-      (p.yajuStatus && p.yajuStatus!=='NONE'?'<span class="badge gold">YAJU '+esc(p.yajuStatus)+'</span>':'');
-    opp.appendChild(el);
-  });
-
-  const field=byId('field');field.innerHTML='';
-  if(!state.field.cards.length){
-    field.innerHTML='<div style="text-align:center;color:rgba(255,255,255,.35);font-weight:900;letter-spacing:.15em">WAITING FOR PLAY<br><span style="font-size:1.7rem">♠ ♥ ♦ ♣</span></div>';
-  }else{
-    state.field.cards.forEach(function(card){field.appendChild(cardElement(card,false,-1));});
-  }
-
-  const hand=byId('hand');hand.innerHTML='';
-  const handWrap=hand.closest('.hand-wrap');
-  if(handWrap && self)handWrap.dataset.playerId=self.playerId;
-  if(self){
-    self.hand.forEach(function(card,index){hand.appendChild(cardElement(card,true,index));});
-  }
-
-  const seven=state.sevenTransfer||{};
-  const transfer=!!self && seven.pending && seven.sourcePlayerId===self.playerId;
-  const legalSelection=isCurrentSelectionLegal(state);
-  byId('passButton').disabled=cpuSequenceRunning || !myTurn || transfer || !state.field.cards.length;
-  byId('playButton').disabled=cpuSequenceRunning || !myTurn || !legalSelection;
-  byId('playButton').textContent=transfer?'TRANSFER '+selected.size+'/'+seven.cardCount+' ▶':'PLAY '+selected.size+' ▶';
-  const legalHint=byId('legalHint');
-  if(!myTurn)legalHint.textContent='相手の手番です';
-  else if(transfer)legalHint.textContent='光っているカードから '+seven.cardCount+'枚選択';
-  else if(Array.isArray(state.legalMoves) && !state.legalMoves.length)legalHint.textContent='出せる札なし / PASS';
-  else legalHint.textContent='光っているカードが出せます';
-
-  const banner=byId('turnBanner');
-  const current=state.players.find(function(p){return p.playerId===state.currentPlayerId;});
-  banner.textContent=cpuSequenceRunning && current && current.cpu
-    ? current.playerName+' PLAYING'
-    : (myTurn?'YOUR TURN':(current?current.playerName+' TURN':'WAITING...'));
-  banner.classList.toggle('mine',myTurn);
-
-  const notice=byId('transferNotice');
-  if(transfer){
-    const target=state.players.find(function(p){return p.playerId===seven.targetPlayerId;});
-    notice.classList.remove('hidden');
-    notice.innerHTML='<div class="hud-title">7 TRANSFER</div><strong>'+esc(target?target.playerName:'隣のプレイヤー')+
-      'へ '+seven.cardCount+'枚選択</strong>';
-  }else notice.classList.add('hidden');
-
-  renderRules(state);
-  pushStateLog(state);
-  renderLog();
-  byId('leaveAfterGameButton').classList.add('hidden');
-  updateMyTurnPopup(state);
-}
-
-function renderRules(state){
-  const list=[];
-  if(state.revolution)list.push('♛ REVOLUTION');
-  if(state.jackBack)list.push('J BACK');
-  if(state.lockedMark)list.push(symbol(state.lockedMark)+' LOCK');
-  if(state.players.some(function(p){return p.yajuStatus && p.yajuStatus!=='NONE';}))list.push('YAJU 8→10');
-  if(state.gameMode==='YAJU_CHALLENGE')list.push('CHALLENGE');
-  if(state.gameMode==='MULTI_YAJU_CHALLENGE')list.push('ALL YAJU');
-  list.push(state.gameMode);
-  const el=byId('rulePills');el.innerHTML='';
-  list.forEach(function(text){
-    const pill=document.createElement('span');pill.className='pill';pill.textContent=text;el.appendChild(pill);
-  });
-}
-
-function pushStateLog(state){
-  if(isCpuGame(state))return;
-  const current=state.players.find(function(p){return p.playerId===state.currentPlayerId;});
-  const key=(current?current.playerId:'finished')+'|'+state.field.cards.map(function(c){return c.suit+'-'+c.rank;}).join(',');
-  if(pushStateLog.lastKey===key)return;
-  pushStateLog.lastKey=key;
-  if(state.field.cards.length){
-    playLog.unshift((current?current.playerName:'TABLE')+' / FIELD '+state.field.cards.map(cardLabel).join(' '));
-  }
-  playLog.splice(8);
-}
-
-function renderLog(){
-  const el=byId('playLog');el.innerHTML='';
-  if(!playLog.length){el.innerHTML='<div class="log">No play log yet.</div>';return;}
-  playLog.forEach(function(line){const row=document.createElement('div');row.className='log';row.textContent=line;el.appendChild(row);});
-}
-
-function renderResult(state){
-  cpuSequenceRunning=false;
-  hideCpuOverlay();
-  const earned=recordMatchProgress(state);
-  showOnly('resultScreen');
-  const ranking=state.players.slice().sort(function(a,b){return (a.rank||999)-(b.rank||999);});
-  const self=ranking.find(function(p){return p.self;});
-  byId('yourRank').textContent=self&&self.rank?'YOUR RANK  #'+self.rank:'MATCH COMPLETE';
-  byId('resultExp').textContent=earned==null?(firebaseWebEnabled?
-    (cloudResultSavedRoomId===state.roomId?'クラウドへ保存済み':'クラウドへ戦績を保存中…'):''):('+'+earned+' EXP 獲得');
-  if(firebaseWebEnabled && cloudResultSavedRoomId!==state.roomId)recordCloudResult(state);
-  const list=byId('resultList');list.innerHTML='';
-  ranking.forEach(function(p){
-    const row=document.createElement('div');row.className='result-row'+(p.rank===1?' first':'');
-    row.innerHTML='<div class="rank">#'+(p.rank||'-')+'</div><div style="flex:1"><strong>'+esc(p.playerName)+'</strong>'+
-      '<div class="mini">'+(p.self?'YOU':(p.cpu?'CPU':'PLAYER'))+'</div></div>'+(p.rank===1?'<div style="color:var(--gold);font-size:1.7rem">♛</div>':'');
-    list.appendChild(row);
-  });
-}
-
-function cardKey(card){
-  return (card&&card.suit?card.suit:'')+':'+(card&&card.rank?card.rank:'');
-}
-
-function cardMultiset(cards){
-  const counts={};
-  (cards||[]).forEach(function(card){
-    const key=cardKey(card);
-    counts[key]=(counts[key]||0)+1;
-  });
-  return counts;
-}
-
-function multisetContains(containerCards,candidateCards){
-  const container=cardMultiset(containerCards);
-  const candidate=cardMultiset(candidateCards);
-  return Object.keys(candidate).every(function(key){
-    return (container[key]||0)>=candidate[key];
-  });
-}
-
-function sameCardMultiset(a,b){
-  return (a||[]).length===(b||[]).length
-    && multisetContains(a,b)
-    && multisetContains(b,a);
-}
-
-function selectedCardsForState(state){
-  if(!state)return [];
-  const self=state.players.find(function(p){return p.self;});
-  if(!self)return [];
-  return Array.from(selected)
-    .sort(function(a,b){return a-b;})
-    .map(function(index){return self.hand[index];})
-    .filter(Boolean);
-}
-
-function canSelectHandIndex(state,index){
-  if(!state)return false;
-  const self=state.players.find(function(p){return p.self;});
-  if(!self || state.currentPlayerId!==self.playerId)return false;
-  if(!Array.isArray(state.legalMoves))return true;
-  if(selected.has(index))return true;
-  const candidate=selectedCardsForState(state).concat(self.hand[index]);
-  return state.legalMoves.some(function(move){return multisetContains(move,candidate);});
-}
-
-function isCurrentSelectionLegal(state){
-  const cards=selectedCardsForState(state);
-  if(!cards.length)return false;
-  if(!Array.isArray(state.legalMoves)){
-    const seven=state&&state.sevenTransfer||{};
-    return !seven.pending || cards.length===seven.cardCount;
-  }
-  return state.legalMoves.some(function(move){return sameCardMultiset(move,cards);});
-}
-
-function cardElement(card,selectable,index,compact){
-  const el=document.createElement('button');
-  el.type='button';
-  const red=card.suit==='HEART'||card.suit==='DIAMOND';
-  const chosen=selected.has(index);
-  const legal=!selectable || chosen || canSelectHandIndex(currentState,index);
-  el.className='card'+(red?' red-suit':'')+(card.joker?' joker':'')+(selectable?' selectable':'')+
-    (selectable?(legal?' legal':' blocked'):'')+(chosen?' selected':'')+(compact?' compact':'');
-  const rank=rankText(card.rank);
-  const suit=symbol(card.suit);
-  const cornerRank=card.joker?'J':rank;
-  const cornerSuit=card.joker?'★':suit;
-  const corner='<span class="rank-value">'+cornerRank+'</span><span class="suit-mini">'+cornerSuit+'</span>';
-  el.innerHTML='<div class="card-corner top">'+corner+'</div>'+
-    '<div class="center">'+(card.joker?'♛':suit)+'</div>'+
-    '<div class="card-corner bottom">'+corner+'</div>';
-  if(selectable){
-    el.disabled=!legal && !chosen;
-    el.onclick=function(){
-      if(!currentState)return;
-      const self=currentState.players.find(function(p){return p.self;});
-      if(!self || currentState.currentPlayerId!==self.playerId)return;
-      if(selected.has(index)){
-        selected.delete(index);
-      }else{
-        if(!canSelectHandIndex(currentState,index))return;
-        selected.add(index);
-      }
-      renderGame(currentState);
-    };
-  }
-  return el;
-}
-
-function backCards(count){
-  const visible=Math.min(count,10);
-  let html='';
-  for(let i=0;i<visible;i++) html+='<span class="card back" style="margin-right:-20px"></span>';
-  if(count>10) html+='<span class="mini" style="margin-left:24px">+'+(count-10)+'</span>';
-  return html;
-}
-
-function isCpuGame(state){
-  return !!state && (state.gameMode==='CPU' || state.gameMode==='YAJU_CHALLENGE');
-}
-
-function delay(ms){
-  return new Promise(function(resolve){setTimeout(resolve,ms);});
-}
-
-function processEvents(events){
-  const unseen=events
-    .filter(function(e){return e.id>lastEventId;})
-    .sort(function(a,b){return a.id-b.id;});
-  if(!unseen.length)return;
-
-  const yajuAvailable=unseen.filter(function(e){return e.type==='YAJU_AVAILABLE';});
-  if(yajuAvailable.length){
-    cutinQueue.push({
-      kind:'yaju',
-      title:'YAJU CHANCE',
-      main:currentState && currentState.gameMode==='MULTI_YAJU_CHALLENGE'?'全員野獣':'野獣上がり確定',
-      playerIds:yajuAvailable.map(function(e){return e.playerId;}),
-      players:yajuAvailable.map(function(e){return e.playerName;}),
-      duration:2600
-    });
-  }
-
-  unseen.forEach(function(e){
-    if(e.type==='EIGHT_CUT'){
-      cutinQueue.push({kind:'eight',title:'8 CUT',main:'場を流す',playerIds:[e.playerId],players:[e.playerName],duration:1150});
-      playLog.unshift(e.playerName+'：8切り');
-      playLog.splice(8);
-    }
-    if(e.type==='YAJU_SUCCESS'){
-      playLog.unshift(e.playerName+'：野獣上がり成功「やりますねぇ！」');
-      playLog.splice(8);
-    }
-    if(e.type==='JACK_BACK'){
-      cutinQueue.push({kind:'jack',title:'J BACK',main:'バック大好き❤️',playerIds:[e.playerId],players:[e.playerName],duration:2450});
-    }
-    if(e.type==='EARLY_SHOT'){
-      cutinQueue.push({kind:'early',title:'早漏',main:'早すぎるッ！',playerIds:[e.playerId],players:[e.playerName],duration:2200});
-    }
-  });
-
-  lastEventId=Math.max(lastEventId,unseen[unseen.length-1].id);
-  sessionStorage.setItem('yaju.pc.lastEventId',String(lastEventId));
-  showNextCutin();
-}
-
-function showNextCutin(){
-  if(cutinBusy || !cutinQueue.length)return;
-  cutinBusy=true;
-  hideMyTurnPopup();
-  const item=cutinQueue.shift();
-  const overlay=byId('cutin');
-  overlay.className='cutin '+(item.kind||'yaju');
-  byId('cutinTitle').textContent=item.title;
-  byId('cutinMain').textContent=item.main;
-  byId('cutinPlayer').textContent=item.kind==='yaju'?'':(item.players&&item.players[0]||'');
-  byId('cutinRoute').classList.toggle('hidden',item.kind!=='yaju');
-
-  const players=byId('cutinPlayers');
-  players.innerHTML='';
-  if(item.kind==='yaju'){
-    (item.players||[]).forEach(function(name,index){
-      const player=currentState && currentState.players.find(function(p){return p.playerId===item.playerIds[index];});
-      const chip=document.createElement('div');
-      chip.className='cutin-player-chip';
-      chip.innerHTML=(player?avatarMarkup(player,currentState,true):'<span class="player-avatar active"><span class="avatar-fallback">♛</span></span>')+
-        '<strong>'+esc(name)+'</strong>';
-      players.appendChild(chip);
-    });
-  }
-
-  overlay.classList.remove('hidden');
-  setTimeout(function(){
-    overlay.classList.add('hidden');
-    overlay.className='cutin hidden';
-    cutinBusy=false;
-    showNextCutin();
-    updateMyTurnPopup(currentState);
-  },item.duration||2300);
-}
-
-function waitForCutins(){
-  return new Promise(function(resolve){
-    const check=function(){
-      if(!cutinBusy && !cutinQueue.length){resolve();return;}
-      setTimeout(check,80);
-    };
-    check();
-  });
-}
-
-function avatarMarkup(player,state,active){
-  // CPUは画像を読み込まず共通アイコンで表示し、プレイヤーは従来の頭文字を表示する。
-  const label=player.cpu?'♟':esc((player.playerName||'?').trim().charAt(0).toUpperCase()||'?');
-  return '<span class="player-avatar'+(active?' active':'')+'">'+
-    '<span class="avatar-fallback">'+label+'</span></span>';
-}
-
-function currentCpuPlayer(){
-  if(!currentState || !isCpuGame(currentState) || currentState.finished)return null;
-  return currentState.players.find(function(p){return p.playerId===currentState.currentPlayerId && p.cpu;})||null;
-}
-
-function maybeStartCpuSequence(){
-  if(cpuSequenceRunning || !roomId || !currentCpuPlayer())return;
-  const token=++cpuSequenceToken;
-  cpuSequenceRunning=true;
-  runCpuSequence(token);
-}
-
-function cancelCpuSequence(){
-  cpuSequenceToken++;
-  cpuSequenceRunning=false;
-  hideCpuOverlay();
-}
-
-async function runCpuSequence(token){
-  try{
-    while(token===cpuSequenceToken && roomId){
-      const cpu=currentCpuPlayer();
-      if(!cpu)break;
-
-      await waitForCutins();
-      if(token!==cpuSequenceToken)break;
-
-      showCpuThinking(cpu);
-      if(currentState)renderGame(currentState);
-      await delay(450);
-      if(token!==cpuSequenceToken)break;
-
-      const result=await api('/api/rooms/'+encodeURIComponent(roomId)+'/cpu/next',{method:'POST'});
-      hideCpuThinking();
-      pushCpuActionLog(result);
-      await showCpuAction(result,token);
-      if(token!==cpuSequenceToken)break;
-
-      hideCpuOverlay();
-      selected.clear();
-      currentState=result.state;
-      render(result.state);
-      await delay(250);
-    }
-  }catch(e){
-    // CPU API側だけ先に進んだ／演出側で例外になった場合も、
-    // サーバー正本のstateへ戻して操作不能状態を残さない。
-    try{
-      const recovered=await api('/api/rooms/'+encodeURIComponent(roomId)+'/state');
-      currentState=recovered;
-      selected.clear();
-      render(recovered);
-    }catch(_){}
-    toast(e.message||'CPU処理でエラーが発生しました',true);
-  }finally{
-    if(token===cpuSequenceToken){
-      cpuSequenceRunning=false;
-      hideCpuOverlay();
-      if(currentState && currentState.started && !currentState.finished)renderGame(currentState);
-    }
-  }
-}
-
-function showCpuThinking(cpu){
-  const overlay=byId('cpuActionOverlay');
-  overlay.classList.remove('hidden');
-  const thinking=byId('cpuThinking');
-  thinking.textContent=cpu.playerName+'  THINKING...';
-  thinking.classList.remove('hidden');
-  byId('cpuActionStage').innerHTML='';
-}
-
-function hideCpuThinking(){
-  byId('cpuThinking').classList.add('hidden');
-}
-
-function hideCpuOverlay(){
-  const overlay=byId('cpuActionOverlay');
-  overlay.classList.add('hidden');
-  byId('cpuThinking').classList.add('hidden');
-  byId('cpuActionStage').innerHTML='';
-}
-
-function playerAnchor(playerId){
-  const nodes=Array.from(document.querySelectorAll('[data-player-id]'));
-  return nodes.find(function(node){return node.dataset.playerId===playerId;})||null;
-}
-
-function centerOf(element){
-  if(!element)return {x:window.innerWidth/2,y:window.innerHeight*.28};
-  const rect=element.getBoundingClientRect();
-  return {x:rect.left+rect.width/2,y:rect.top+rect.height/2};
-}
-
-async function waitForVisualAnimation(element,keyframes,options,duration){
-  // Safari等でWeb Animations APIのfinishedが解決しない場合でも、
-  // ゲームstate反映そのものは必ず続行する。
-  if(!element || typeof element.animate!=='function'){
-    await delay(duration);
-    return;
-  }
-  try{
-    const animation=element.animate(keyframes,options);
-    await Promise.race([
-      animation.finished.catch(function(){}),
-      delay(duration+180)
-    ]);
-  }catch(_){
-    await delay(duration);
-  }
-}
-
-async function showCpuAction(action,token){
-  const overlay=byId('cpuActionOverlay');
-  const host=byId('cpuActionStage');
-  overlay.classList.remove('hidden');
-  host.innerHTML='';
-
-  if(action.type==='PASS'){
-    const burst=document.createElement('div');
-    burst.className='cpu-pass-burst';
-    burst.textContent=action.playerName+'   PASS';
-    host.appendChild(burst);
-    await waitForVisualAnimation(
-      burst,
-      [
-        {transform:'translate(-50%,-50%) scale(.86)',opacity:0},
-        {transform:'translate(-50%,-50%) scale(1.06)',opacity:1,offset:.28},
-        {transform:'translate(-50%,-43%) scale(1)',opacity:.72}
-      ],
-      {duration:1500,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'},
-      1500
-    );
-    return;
-  }
-
-  const flight=document.createElement('div');
-  flight.className='cpu-flight';
-  const label=document.createElement('div');
-  label.className='cpu-action-label';
-  label.textContent=action.type==='SEVEN_TRANSFER'
-    ? action.playerName+' → '+(action.targetPlayerName||'隣')+'   7 TRANSFER'
-    : action.playerName+'   PLAY!';
-  flight.appendChild(label);
-
-  if(action.type==='PLAY'){
-    const row=document.createElement('div');
-    row.className='cpu-card-row';
-    (action.cards||[]).forEach(function(card){row.appendChild(cardElement(card,false,-1,true));});
-    flight.appendChild(row);
-  }else{
-    const row=document.createElement('div');
-    row.className='cpu-transfer-stack';
-    for(let i=0;i<Math.max(1,action.cardCount||0);i++){
-      const back=document.createElement('span');
-      back.className='card back';
-      row.appendChild(back);
-    }
-    flight.appendChild(row);
-  }
-
-  host.appendChild(flight);
-  const from=centerOf(playerAnchor(action.playerId));
-  const target=action.type==='SEVEN_TRANSFER'
-    ? centerOf(playerAnchorByName(action.targetPlayerName))
-    : centerOf(byId('field'));
-
-  flight.style.left=(from.x-70)+'px';
-  flight.style.top=(from.y-40)+'px';
-
-  const dx=target.x-from.x;
-  const dy=target.y-from.y;
-  const duration=action.type==='PLAY'?3000:2000;
-  await waitForVisualAnimation(
-    flight,
-    [
-      {transform:'translate(0,0) scale(.80) rotate(-5deg)',opacity:.74},
-      {transform:'translate('+(dx*.35)+'px,'+(dy*.28)+'px) scale(.9) rotate(3deg)',opacity:1,offset:.42},
-      {transform:'translate('+dx+'px,'+dy+'px) scale(1) rotate(0deg)',opacity:1}
-    ],
-    {duration:duration,easing:'cubic-bezier(.2,.72,.18,1)',fill:'forwards'},
-    duration
-  );
-}
-
-function playerAnchorByName(name){
-  if(!currentState || !name)return null;
-  const player=currentState.players.find(function(p){return p.playerName===name;});
-  return player?playerAnchor(player.playerId):null;
-}
-
-function pushCpuActionLog(action){
-  let text='';
-  if(action.type==='PASS'){
-    text=action.playerName+'：PASS';
-  }else if(action.type==='SEVEN_TRANSFER'){
-    text=action.playerName+'：'+action.cardCount+'枚を '+(action.targetPlayerName||'隣')+' へ7渡し';
-  }else{
-    text=action.playerName+'：'+(action.cards||[]).map(cardLabel).join(' ')+' を出した';
-  }
-  playLog.unshift(text);
-  playLog.splice(6);
-  renderLog();
-}
-
-function syncGameAudio(state){
-  const active=!!state && state.started && !state.finished &&
-    state.players.some(function(p){return p.yajuStatus==='ACTIVE' || p.yajuStatus==='EIGHT_PLAYED';});
-  const audio=byId('yajuBgm');
-  if(active && progress.settings.bgm!==false){
-    audio.volume=.55;
-    if(audio.paused)audio.play().catch(function(){});
-  }else{
-    stopYajuBgm();
-  }
-}
-
-function stopYajuBgm(){
-  const audio=byId('yajuBgm');
-  if(!audio)return;
-  if(!audio.paused)audio.pause();
-  try{audio.currentTime=0;}catch(_){}
-}
-
-function cardLabel(card){return card.joker?'JOKER':symbol(card.suit)+rankText(card.rank);}
-function symbol(suit){
-  return {SPADE:'♠',HEART:'♥',DIAMOND:'♦',CLUB:'♣',JOKER:'★'}[suit]||suit||'';
-}
-function rankText(rank){
-  return {THREE:'3',FOUR:'4',FIVE:'5',SIX:'6',SEVEN:'7',EIGHT:'8',NINE:'9',TEN:'10',
-    JACK:'J',QUEEN:'Q',KING:'K',ACE:'A',TWO:'2',JOKER:'JOKER'}[rank]||rank||'';
-}
-
-window.addEventListener('DOMContentLoaded',function(){
-  setInterval(pollMaintenance,15000);
-  if(progress.profileConfigured && !localStorage.getItem('yaju.pc.playerName')){
-    playerName=progress.displayName;
-    localStorage.setItem('yaju.pc.playerName',playerName);
-  }
-  byId('profileName').value=playerName;
-  csrfToken=sessionStorage.getItem('yaju.pc.csrfToken')||'';
-  bootstrap();
-});
-window.addEventListener('beforeunload',closeRealtime);
-</script>
+<script src="/rule-theater-scenarios.js"></script>
+<script src="/rule-theater-timeline.js"></script>
+<script src="/rule-theater-ui.js"></script>
+<script src="/turn-notice.js"></script>
+<script src="/js/game.js"></script>
 </body>
 </html>

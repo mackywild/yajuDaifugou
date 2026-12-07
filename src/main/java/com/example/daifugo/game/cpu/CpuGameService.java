@@ -122,6 +122,23 @@ public class CpuGameService {
         return createGameInternal(humanName, cpuCount, difficulty, settings, true, autoAdvance);
     }
 
+    /**
+     * PCブラウザの待機画面用。対戦開始はホストの明示操作まで行わない。
+     * 既存の即時開始APIの挙動は維持する。
+     */
+    public CpuGameCreation createWaitingGameForAnimatedClient(
+            String humanName,
+            int cpuCount,
+            CpuDifficulty difficulty,
+            GameRuleSettings settings,
+            boolean challenge
+    ) {
+        if (challenge && (!settings.yajuRule() || !settings.eightCut())) {
+            throw new IllegalArgumentException("チャレンジモードでは野獣ルールと8切りが必要です");
+        }
+        return createGameInternal(humanName, cpuCount, difficulty, settings, challenge, false, false);
+    }
+
     private CpuGameCreation createGameInternal(
             String humanName,
             int cpuCount,
@@ -129,6 +146,18 @@ public class CpuGameService {
             GameRuleSettings settings,
             boolean challenge,
             boolean autoAdvance
+    ) {
+        return createGameInternal(humanName, cpuCount, difficulty, settings, challenge, autoAdvance, true);
+    }
+
+    private CpuGameCreation createGameInternal(
+            String humanName,
+            int cpuCount,
+            CpuDifficulty difficulty,
+            GameRuleSettings settings,
+            boolean challenge,
+            boolean autoAdvance,
+            boolean startImmediately
     ) {
         Objects.requireNonNull(difficulty, "difficulty must not be null");
         Objects.requireNonNull(settings, "settings must not be null");
@@ -152,10 +181,12 @@ public class CpuGameService {
             roomService.joinRoom(room.getRoomId(), cpu);
         }
 
-        if (challenge) {
-            roomService.startYajuChallenge(room.getRoomId(), human.getId());
-        } else {
-            roomService.startGame(room.getRoomId());
+        if (startImmediately) {
+            if (challenge) {
+                roomService.startYajuChallenge(room.getRoomId(), human.getId());
+            } else {
+                roomService.startGame(room.getRoomId());
+            }
         }
         if (autoAdvance) {
             processCpuTurns(room.getRoomId());

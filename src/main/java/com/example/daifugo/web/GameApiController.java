@@ -1,18 +1,23 @@
 package com.example.daifugo.web;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpSession;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.daifugo.game.config.GameRuleSettings;
+import com.example.daifugo.room.SoloCheckpointService;
+import com.example.daifugo.game.save.SoloGameSnapshot;
 import com.example.daifugo.game.cpu.CpuDifficulty;
 import com.example.daifugo.game.cpu.CpuGameService;
 import com.example.daifugo.game.domain.Card;
@@ -46,6 +51,8 @@ public class GameApiController {
     private final CpuGameService cpuGameService;
     private final GameWebSocketHandler webSocketHandler;
     private final GameStateResponseMapper responseMapper = new GameStateResponseMapper();
+    @Autowired
+    private SoloCheckpointService soloCheckpoints;
 
     public GameApiController(
             GameRoomService roomService,
@@ -105,6 +112,7 @@ public class GameApiController {
     @PostMapping("/cpu")
     public GameStateResponse createCpuGame(
             @RequestBody CpuGameRequest request,
+            @RequestParam(defaultValue = "false") boolean waiting,
             HttpSession session) {
 
         ensureNotBoundToRoom(session);
@@ -128,12 +136,11 @@ public class GameApiController {
                 request.forbiddenFinish()
         );
 
-        CpuGameService.CpuGameCreation creation = cpuGameService.createGameForAnimatedClient(
-                request.playerName().trim(),
-                request.cpuCount(),
-                difficulty,
-                settings
-        );
+        CpuGameService.CpuGameCreation creation = waiting
+                ? cpuGameService.createWaitingGameForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings, false)
+                : cpuGameService.createGameForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings);
         GameRoom room = creation.room();
         Player human = creation.humanPlayer();
         bindSession(session, room.getRoomId(), human.getId());
@@ -149,6 +156,7 @@ public class GameApiController {
     @PostMapping("/challenge")
     public GameStateResponse createYajuChallenge(
             @RequestBody CpuGameRequest request,
+            @RequestParam(defaultValue = "false") boolean waiting,
             HttpSession session) {
 
         ensureNotBoundToRoom(session);
@@ -172,12 +180,11 @@ public class GameApiController {
                 request.forbiddenFinish()
         );
 
-        CpuGameService.CpuGameCreation creation = cpuGameService.createYajuChallengeForAnimatedClient(
-                request.playerName().trim(),
-                request.cpuCount(),
-                difficulty,
-                settings
-        );
+        CpuGameService.CpuGameCreation creation = waiting
+                ? cpuGameService.createWaitingGameForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings, true)
+                : cpuGameService.createYajuChallengeForAnimatedClient(
+                        request.playerName().trim(), request.cpuCount(), difficulty, settings);
         GameRoom room = creation.room();
         Player human = creation.humanPlayer();
         bindSession(session, room.getRoomId(), human.getId());
@@ -186,6 +193,68 @@ public class GameApiController {
             return responseMapper.map(room, human.getId());
         }
     }
+
+    /**
+     * CPU戦の進行状態を保存する。再開トークンは本人端末にのみ保存させる。
+     * マルチでは使用できない。
+     */
+    @PostMapping("/solo/checkpoint")
+    public Map<String, String> checkpoint(HttpSession session) {
+        String roomId = (String) session.getAttribute(SESSION_ROOM_ID);
+        String humanId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.getRoom(roomId);
+        synchronized (room) {
+            String token = soloCheckpoints.save(room, humanId);
+            return Map.of("token", token);
+        }
+    }
+
+    /** ローカルに保存した再開トークンを使い、CPU戦を元の状態へ復元する。 */
+    @PostMapping("/solo/resume")
+    public GameStateResponse resumeSolo(@RequestBody SoloTokenRequest request, HttpSession session) {
+        if (request == null) throw new IllegalArgumentException("再開トークンがありません");
+        Object previousRoomId = session.getAttribute(SESSION_ROOM_ID);
+        if (previousRoomId instanceof String previous) {
+            GameRoom old;
+            try { old = roomService.getRoom(previous); }
+            catch (IllegalArgumentException ignored) { old = null; }
+            if (old != null && old.getGameMode() != GameMode.CPU
+                    && old.getGameMode() != GameMode.YAJU_CHALLENGE) {
+                throw new IllegalStateException("マルチプレイ中はCPU戦を再開できません");
+            }
+            clearRoomBinding(session);
+        }
+        SoloGameSnapshot snapshot = soloCheckpoints.load(request.token());
+        GameRoom room = roomService.restoreCpuRoom(snapshot);
+        bindSession(session, room.getRoomId(), snapshot.humanPlayerId());
+        synchronized (room) {
+            return responseMapper.map(room, snapshot.humanPlayerId());
+        }
+    }
+
+    /** 中断保存した上でルームから離脱し、メニューで新しいCPU戦を開始できるようにする。 */
+    @PostMapping("/solo/suspend")
+    public Map<String, String> suspendSolo(HttpSession session) {
+        String roomId = (String) session.getAttribute(SESSION_ROOM_ID);
+        String playerId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.getRoom(roomId);
+        synchronized (room) {
+            String token = soloCheckpoints.save(room, playerId);
+            clearRoomBinding(session);
+            roomService.removeRoom(roomId);
+            return Map.of("token", token);
+        }
+    }
+
+    /** 明示的な破棄のみ保存データを削除。マルチ操作とは独立させる。 */
+    @PostMapping("/solo/discard")
+    public void discardSolo(@RequestBody SoloTokenRequest request, HttpSession session) {
+        if (request == null) throw new IllegalArgumentException("保存データが指定されていません");
+        // トークンを知る本人だけが削除できる。パス推測対策は256bit乱数。
+        soloCheckpoints.delete(request.token());
+    }
+
+    public record SoloTokenRequest(String token) {}
 
     /**
      * 既存部屋へ参加し、セッションとプレイヤーを紐付ける。
@@ -226,6 +295,56 @@ public class GameApiController {
     }
 
     /**
+     * ゲーム開始前の進行順をシャッフルする。本人のホスト権限をサーバーで検証する。
+     */
+    @PostMapping("/{roomId}/shuffle")
+    public GameStateResponse shuffle(
+            @PathVariable String roomId,
+            HttpSession session) {
+
+        String playerId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.shufflePlayerOrder(roomId, playerId);
+        GameStateResponse response;
+        synchronized (room) {
+            response = responseMapper.map(room, playerId);
+        }
+        webSocketHandler.broadcastStateChanged(roomId);
+        return response;
+    }
+
+    /**
+     * マルチ部屋のオーナーのみ待機中のルールを変更する。
+     * セッションで本人確認し、変更した設定を全員に配信する。
+     */
+    @PostMapping("/{roomId}/rules")
+    public GameStateResponse changeRules(
+            @PathVariable String roomId,
+            @RequestBody RuleSettingsRequest request,
+            HttpSession session) {
+
+        String playerId = requireBoundPlayer(session, roomId);
+        if (request == null) {
+            throw new IllegalArgumentException("ルール設定を入力してください");
+        }
+        GameRuleSettings settings = new GameRuleSettings(
+                request.jokerCount(),
+                request.revolution(),
+                request.eightCut(),
+                request.markLock(),
+                request.sevenTransfer(),
+                request.yajuRule(),
+                request.jackBack(),
+                request.forbiddenFinish());
+        GameRoom room = roomService.changeRuleSettings(roomId, playerId, settings);
+        GameStateResponse response;
+        synchronized (room) {
+            response = responseMapper.map(room, playerId);
+        }
+        webSocketHandler.broadcastStateChanged(roomId);
+        return response;
+    }
+
+    /**
      * ホストがゲームを開始する。
      */
     @PostMapping("/{roomId}/start")
@@ -245,9 +364,30 @@ public class GameApiController {
 
             if (room.getGameMode() == GameMode.MULTI_YAJU_CHALLENGE) {
                 roomService.startAllYajuChallenge(roomId);
+            } else if (room.getGameMode() == GameMode.YAJU_CHALLENGE) {
+                roomService.startYajuChallenge(roomId, playerId);
             } else {
                 roomService.startGame(roomId);
             }
+            response = responseMapper.map(room, playerId);
+        }
+        webSocketHandler.broadcastStateChanged(roomId);
+        return response;
+    }
+
+    /**
+     * ホストが終了済みマルチ部屋を解散せず次の試合の待機状態へ戻す。
+     * 他の参加者へWebSocketで更新を通知する。
+     */
+    @PostMapping("/{roomId}/rematch")
+    public GameStateResponse rematch(
+            @PathVariable String roomId,
+            HttpSession session) {
+
+        String playerId = requireBoundPlayer(session, roomId);
+        GameRoom room = roomService.prepareRematch(roomId, playerId);
+        GameStateResponse response;
+        synchronized (room) {
             response = responseMapper.map(room, playerId);
         }
         webSocketHandler.broadcastStateChanged(roomId);
@@ -276,6 +416,7 @@ public class GameApiController {
                 .toList();
 
         roomService.play(roomId, playerId, selectedCards);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse response;
         synchronized (room) {
@@ -310,6 +451,7 @@ public class GameApiController {
                 .toList();
 
         roomService.transferSeven(roomId, playerId, selectedCards);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse response;
         synchronized (room) {
@@ -332,6 +474,7 @@ public class GameApiController {
         ensureStarted(room);
 
         roomService.pass(roomId, playerId);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse response;
         synchronized (room) {
@@ -363,6 +506,7 @@ public class GameApiController {
         }
 
         CpuGameService.CpuTurnResult result = cpuGameService.executeNextCpuTurn(roomId);
+        if (soloCheckpoints != null) soloCheckpoints.saveIfRegistered(room);
 
         GameStateResponse state;
         synchronized (room) {
@@ -488,6 +632,18 @@ public class GameApiController {
     private void clearRoomBinding(HttpSession session) {
         session.removeAttribute(SESSION_ROOM_ID);
         session.removeAttribute(SESSION_PLAYER_ID);
+    }
+
+    /** シングル設定と同じ8項目を使用する。 */
+    public record RuleSettingsRequest(
+            int jokerCount,
+            boolean revolution,
+            boolean eightCut,
+            boolean markLock,
+            boolean sevenTransfer,
+            boolean yajuRule,
+            boolean jackBack,
+            boolean forbiddenFinish) {
     }
 
     public record PlayerNameRequest(String playerName) {
