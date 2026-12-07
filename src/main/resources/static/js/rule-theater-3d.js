@@ -123,6 +123,17 @@ export function createRuleTheater3D(host, onPhase) {
     if(rule.mode==='yaju' || rule.mode==='transfer')return new THREE.Vector3(0,0.2,-0.2);
     return new THREE.Vector3(2.8+(index-(moving.length-1)/2)*Math.min(1.05,3.3/Math.max(4,moving.length)),0.2,0.6);
   }
+  /**
+   * 発動イベントのたびに既存粒子を再使用する。
+   * 野獣対象確定と野獣上がりなど、同じシナリオ内の複数回発火に対応。
+   */
+  function resetImpactParticles(){
+    for(const particle of particles){
+      particle.mesh.position.set(0,0.6,0);
+      particle.mesh.material.opacity=1;
+      particle.mesh.visible=true;
+    }
+  }
   function dispatch(event){
     if(event.type==='move'){
       const card=moving[event.index];
@@ -146,6 +157,8 @@ export function createRuleTheater3D(host, onPhase) {
           particles.push({mesh,theta,speed});
         }
       }
+      // 一度目の演出で透明になった粒子も、発動ごとに再初期化する。
+      resetImpactParticles();
     }
     if(event.text && onPhase)onPhase(event.text);
   }
