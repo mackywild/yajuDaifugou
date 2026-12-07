@@ -37,7 +37,7 @@ export function createRuleTheater3D(host, onPhase) {
   ring.rotation.x=Math.PI/2;ring.position.y=-0.19;ring.scale.y=0.55;scene.add(ring);
 
   let playing=true, rule=null, startedAt=performance.now(), moving=[], settled=[], particles=[];
-  let impactLight=null, previousField=null, phase=-1;
+  let impactLight=null, previousField=null, timeline=[],eventCursor=0,impactAt=-1;
   let materialPool=[], geometries=[], textures=[];
   const suitSymbols={SPADE:'♠',HEART:'♥',DIAMOND:'♦',CLUB:'♣',JOKER:'★'};
   const ranks={THREE:'3',FOUR:'4',FIVE:'5',SIX:'6',SEVEN:'7',EIGHT:'8',NINE:'9',TEN:'10',JACK:'J',QUEEN:'Q',KING:'K',ACE:'A',TWO:'2',JOKER:'JOKER'};
@@ -81,36 +81,22 @@ export function createRuleTheater3D(host, onPhase) {
     active.add(mesh);return mesh;
   }
   function clearObjects(){
-    active.clear();impactLight=null;previousField=null;phase=-1;
+    active.clear();impactLight=null;previousField=null;timeline=[];eventCursor=0;impactAt=-1;
     for(const g of geometries.splice(1)){g.dispose();}
     for(const m of materialPool){m.dispose();}
     for(const t of textures){t.dispose();}
     materialPool=[];textures=[];moving=[];settled=[];particles=[];
   }
   const ease=t=>{const x=Math.max(0,Math.min(1,t));return 1-Math.pow(1-x,3);};
-  function setRule(item){
+  function setRule(item,events){
     rule=item;clearObjects();startedAt=performance.now();
-    const input=item.cards||[],output=item.after||[];
-    const count=Math.max(4,input.length);
-    // 最短手札を示す。7渡しは「場札」と「相手への譲渡」を別経路で動かす。
+    timeline=events||[];
+    const input=item.cards||[];
     input.forEach((c,i)=>{
       const mesh=createCard(c);
-      const origin=new THREE.Vector3(-3.5+(i-(input.length-1)/2)*Math.min(1.02,3.4/count),0.35,0.65);
-      mesh.position.copy(origin);
-      const to=item.mode==='transfer'
-        ?(i===0?new THREE.Vector3(0,0.2,-0.2):new THREE.Vector3(3.75,0.2,0.2))
-        :item.mode==='yaju'
-          ?new THREE.Vector3((i-.5)*1.35,0.55,0.2)
-          :new THREE.Vector3(2.8+(i-(input.length-1)/2)*Math.min(1.05,3.3/count),0.2,0.6);
-      moving.push({mesh,i,from:origin,to});
+      mesh.position.set(-3.5+(i-(input.length-1)/2)*Math.min(1.02,3.4/Math.max(4,input.length)),0.35,0.65);
+      moving.push({mesh,i,start:null,from:mesh.position.clone(),to:null});
     });
-    output.forEach((c,i)=>{
-      const mesh=createCard(c);
-      const center=item.mode==='transfer';
-      mesh.position.set((center?0:2.8)+(i-(output.length-1)/2)*Math.min(1.05,3.3/Math.max(4,output.length)),0.18,-0.55);
-      mesh.visible=false;settled.push({mesh,i});
-    });
-    // 8切り・マーク縛りは「直前の場札」が条件。場札も3Dで表示する。
     if(item.beforeField?.length){
       previousField=item.beforeField.map((c,i)=>{
         const mesh=createCard(c);
@@ -121,7 +107,47 @@ export function createRuleTheater3D(host, onPhase) {
     const colors={revolution:0xffd96e,jackBack:0xa67cff,forbidden:0xff6f7a,markLock:0xff879d,eightCut:0x77eac1,sevenTransfer:0xffcd80,yaju:0xffc35a};
     impactLight=new THREE.PointLight(colors[item.id]||0xf3d47d,0,11);
     impactLight.position.set(0,2,0);active.add(impactLight);
-    if(onPhase)onPhase(item.mode==='yaju'?'手札に8と10が揃う':'最短の手札から実演開始');
+  }
+  function displayField(cards){
+    for(const card of settled)card.mesh.visible=false;
+    settled=[];
+    const count=cards.length;
+    cards.forEach((card,i)=>{
+      const mesh=createCard(card);
+      mesh.position.set((rule.mode==='transfer'?0:2.8)+(i-(count-1)/2)*Math.min(1.05,3.3/Math.max(4,count)),0.22,-0.55);
+      settled.push({mesh,i,start:performance.now()});
+    });
+  }
+  function destination(event,index){
+    if(event.to==='recipient')return new THREE.Vector3(3.75,0.2,0.2);
+    if(rule.mode==='yaju' || rule.mode==='transfer')return new THREE.Vector3(0,0.2,-0.2);
+    return new THREE.Vector3(2.8+(index-(moving.length-1)/2)*Math.min(1.05,3.3/Math.max(4,moving.length)),0.2,0.6);
+  }
+  function dispatch(event){
+    if(event.type==='move'){
+      const card=moving[event.index];
+      if(card){card.start=event.at;card.from.copy(card.mesh.position);card.to=destination(event,event.index);}
+    }
+    if(event.type==='field'){
+      displayField(event.cards);
+      if(previousField)for(const mesh of previousField)mesh.visible=false;
+    }
+    if(event.type==='impact' || event.impact){
+      impactAt=event.at;
+      if(!particles.length){
+        const hue=rule?.id==='jackBack'?0xb587ff:rule?.id==='forbidden'?0xff6d7c:0xffdb73;
+        for(let i=0;i<38;i++){
+          const mat=new THREE.MeshBasicMaterial({color:hue,transparent:true,opacity:1});
+          materialPool.push(mat);
+          const mesh=new THREE.Mesh(dustGeometry,mat);
+          const theta=i*2.39996;
+          const speed=1.5+(i%7)*.24;
+          mesh.position.set(0,0.6,0);active.add(mesh);
+          particles.push({mesh,theta,speed});
+        }
+      }
+    }
+    if(event.text && onPhase)onPhase(event.text);
   }
   function size(){
     const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
@@ -138,68 +164,32 @@ export function createRuleTheater3D(host, onPhase) {
     camera.position.x=Math.sin(time*.00028)*1.1;
     camera.lookAt(0,0.4,0);
     ring.rotation.z=time*.00012;
+    const ms=t*1000;
+    while(eventCursor<timeline.length && timeline[eventCursor].at<=ms){
+      dispatch(timeline[eventCursor++]);
+    }
     for(const m of moving){
-      const delay=m.i*.11;
-      const progress=ease((t-.45-delay)/1.08);
-      const vanish=rule?.mode==='yaju' ? false : t>1.45+delay;
-      m.mesh.visible=!vanish;
-      if(vanish)continue;
+      if(m.start===null)continue;
+      const progress=ease((ms-m.start)/900);
+      if(progress>=1){m.mesh.visible=false;continue;}
       tmp.copy(m.from).lerp(m.to,progress);
       tmp.y+=Math.sin(progress*Math.PI)*2.2;
       m.mesh.position.copy(tmp);
       m.mesh.rotation.y=-.18+progress*Math.PI*2.13;
       m.mesh.rotation.x=-.28+Math.sin(progress*Math.PI)*1.4;
       m.mesh.rotation.z=Math.sin(progress*Math.PI)*.23;
-      // 野獣ルールは「対象確定→8を提出→10で上がる」の順番を再現。
-      if(rule?.mode==='yaju' && t>2.75){
-        if(m.i===0){
-          const u=ease((t-2.75)/.85);
-          m.mesh.position.lerpVectors(m.to,new THREE.Vector3(0,.24,-.75),u);
-          m.mesh.visible=t<4.62;
-        }else if(t>4.15){
-          const u=ease((t-4.15)/.85);
-          m.mesh.position.lerpVectors(m.to,new THREE.Vector3(0,.24,-.75),u);
-        }
-      }
     }
     for(const c of settled){
-      c.mesh.visible=t>1.53+c.i*.07;
-      if(c.mesh.visible){
-        const u=Math.max(0,t-1.53-c.i*.07);
-        c.mesh.position.y=.22+Math.max(0,1-u*2.5)*1.5+Math.sin(time*.0015+c.i)*.055;
-        c.mesh.rotation.y=-.14+Math.sin(time*.00065+c.i)*.08;
-      }
-    }
-    if(previousField){
-      for(const mesh of previousField)mesh.visible=t<1.52;
+      const u=Math.max(0,(time-c.start)/1000);
+      c.mesh.position.y=.22+Math.max(0,1-u*2.5)*1.5+Math.sin(time*.0015+c.i)*.055;
+      c.mesh.rotation.y=-.14+Math.sin(time*.00065+c.i)*.08;
     }
     if(impactLight){
-      const burst=Math.max(0,1-Math.abs(t-1.65)/.65);
+      const burst=Math.max(0,1-Math.abs(ms-impactAt-120)/650);
       impactLight.intensity=burst*55;
     }
-    if(rule?.mode==='yaju' && onPhase){
-      const newPhase=t<2.75?0:t<4.15?1:2;
-      if(phase!==newPhase){
-        phase=newPhase;
-        onPhase(['8と10を所持：野獣対象確定','第1段階：残りの8を全て提出','第2段階：残りの10で野獣上がり'][newPhase]);
-      }
-    }else if(rule?.mode==='transfer' && onPhase && t>1.55 && phase!==1){
-      phase=1;onPhase('7♣ → 場 / A♠ → 相手の手札');
-    }
-    if(t>1.55&&t<2.7 && particles.length===0){
-      const hue=rule?.id==='jackBack'?0xb587ff:rule?.id==='forbidden'?0xff6d7c:0xffdb73;
-      for(let i=0;i<38;i++){
-        const mat=new THREE.MeshBasicMaterial({color:hue,transparent:true,opacity:1});
-        materialPool.push(mat);
-        const mesh=new THREE.Mesh(dustGeometry,mat);
-        const theta=i*2.39996;
-        const speed=1.5+(i%7)*.24;
-        mesh.position.set(0,0.6,0);active.add(mesh);
-        particles.push({mesh,theta,speed});
-      }
-    }
     if(particles.length){
-      const u=Math.max(0,t-1.58);
+      const u=Math.max(0,(ms-impactAt)/1000);
       for(const p of particles){
         p.mesh.position.set(Math.cos(p.theta)*p.speed*u,0.65+u*1.9-u*u*.6,Math.sin(p.theta)*p.speed*u*.65);
         p.mesh.material.opacity=Math.max(0,1-u/1.3);
