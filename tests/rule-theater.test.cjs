@@ -12,6 +12,7 @@ const scenarios=Array.from(sandbox.window.RuleTheaterScenarios);
 const scenario=id=>scenarios.find(s=>s.id===id);
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
 const three=fs.readFileSync(path.join(base,'js/rule-theater-3d.js'),'utf8');
+const ui=fs.readFileSync(path.join(base,'rule-theater-ui.js'),'utf8');
 
 test('manual covers exactly seven named configurable rules',()=>{
   assert.equal(scenarios.length,7);
@@ -93,5 +94,5 @@ test('3D modal has visible overlay, keyboard navigation and CSS fallback',()=>{
   assert.match(html,/function loadThreeEngine\(\)/);
   assert.match(html,/rule-theater-scene\.three-active \.rule-theater-grid\{z-index:4/);
   assert.match(html,/function replayRuleTheater\(\)/);
-  assert.match(html,/CSS fallback active/);
+  assert.match(ui,/CSS fallback active/);
 });
