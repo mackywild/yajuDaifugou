@@ -17,7 +17,7 @@ test('seven-transfer Yaju confirmation queues named animation and persistent log
   assert.match(code,/players:\[e\.playerName\]/);
   assert.match(code,/playLog\.unshift\(e\.playerName/);
   assert.match(js,/function renderLog\(\)\{/);
-  assert.match(js,/id==='mobilePlayLogList'/);
+  assert.match(js,/byId\('mobilePlayLogList'\)/);
 });
 
 test('7-transfer pop-up uses existing serial display queue, separate from initial hand animation', () => {
