@@ -14,7 +14,7 @@ public record GameRuleSettings(
         boolean yajuRule,
         boolean jackBack,
         boolean forbiddenFinish
-) {
+) implements java.io.Serializable {
     public GameRuleSettings {
         if (jokerCount < 0 || jokerCount > 2) {
             throw new IllegalArgumentException("ジョーカー枚数は0～2枚で指定してください");
