@@ -130,6 +130,18 @@
     .felt:before{content:"ROYAL TABLE";position:absolute;top:15px;color:rgba(255,225,154,.55);font-size:.66rem;
       font-weight:900;letter-spacing:.25em}
     .field{display:flex;align-items:center;justify-content:center;gap:-10px;min-height:110px}
+    .field-effects{position:relative;z-index:1;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:9px;width:100%}
+    .field-effects:empty{display:none}
+    .field-effect{display:inline-flex;justify-content:center;align-items:center;gap:7px;min-height:40px;padding:7px 17px;border:2px solid;border-radius:12px;font-size:clamp(.9rem,1.65vw,1.18rem);font-weight:1000;letter-spacing:.08em;text-shadow:0 1px 3px #000b;box-shadow:0 7px 18px #0007;white-space:nowrap}
+    .field-effect.revolution{color:#fff0ad;border-color:#ffdf6d;background:linear-gradient(125deg,#6e4a10,#b18422)}
+    .field-effect.jack-back{color:#f2e9ff;border-color:#bd92ff;background:linear-gradient(125deg,#42216c,#7944a5)}
+    .field-effect.mark-lock{color:#ffe4e6;border-color:#ff8292;background:linear-gradient(125deg,#75242f,#ae3748)}
+    .felt:has(.field-effects:not(:empty)){display:flex;flex-direction:column;justify-content:center;gap:15px;padding-top:38px}
+    @media(max-width:767px){
+      body.game-active #gameScreen .field-effects{gap:5px}
+      body.game-active #gameScreen .field-effect{min-height:31px;padding:5px 9px;border-radius:8px;font-size:clamp(.72rem,3vw,.91rem)}
+      body.game-active #gameScreen .felt:has(.field-effects:not(:empty)){gap:7px;padding-top:29px}
+    }
     .hand-wrap{margin-top:12px;padding:14px;border-radius:18px;background:#060a08;border:1px solid var(--line)}
     .hand-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
     .hand{display:flex;gap:5px;overflow-x:auto;padding:15px 4px 8px}
@@ -874,6 +886,7 @@
           <div id="turnOrder" class="turn-order" aria-label="プレイヤーの進行順"></div>
           <div id="opponents" class="opponents"></div>
           <div class="felt">
+            <div id="fieldEffects" class="field-effects" role="status" aria-label="場の特殊状態"></div>
             <div id="field" class="field"></div>
           </div>
           <div class="hand-wrap">
@@ -2495,6 +2508,7 @@ function renderGame(state){
     opp.appendChild(el);
   });
 
+  renderFieldEffects(state);
   const field=byId('field');field.innerHTML='';
   if(!state.field.cards.length){
     field.innerHTML='<div style="text-align:center;color:rgba(255,255,255,.35);font-weight:900;letter-spacing:.15em">WAITING FOR PLAY<br><span style="font-size:1.7rem">♠ ♥ ♦ ♣</span></div>';
@@ -2609,6 +2623,22 @@ function resetSpectatorView(){
   finishAnimationToken++;
   clearTimeout(finishCelebrationTimer);
   byId('finishCelebration').classList.add('hidden');
+}
+
+/** 場の現在状態のみを表示する。各更新時に再構築するので場流れも反映される。 */
+function renderFieldEffects(state){
+  const host=byId('fieldEffects');
+  host.replaceChildren();
+  const effects=[];
+  if(state.revolution)effects.push({kind:'revolution',label:'♛ 革命中'});
+  if(state.jackBack)effects.push({kind:'jack-back',label:'↕ 11バック中'});
+  if(state.lockedMark)effects.push({kind:'mark-lock',label:symbol(state.lockedMark)+' 縛り中'});
+  effects.forEach(function(effect){
+    const badge=document.createElement('span');
+    badge.className='field-effect '+effect.kind;
+    badge.textContent=effect.label;
+    host.appendChild(badge);
+  });
 }
 
 function renderRules(state){
