@@ -807,6 +807,21 @@ private fun MainMenuScreen(
                 )
             }
 
+            if (state.hasSavedSolo) {
+                item {
+                    CasinoPanel(title = "SAVED SOLO GAME") {
+                        Text("中断中のCPU戦があります", color = Color.White, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = viewModel::resumeSavedSolo,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("続きから再開 ▶", fontWeight = FontWeight.Black) }
+                        OutlinedButton(
+                            onClick = viewModel::discardSavedSolo,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("保存データを削除") }
+                    }
+                }
+            }
             item { PremiumSectionTitle("MAIN PLAY", "CHOOSE YOUR TABLE") }
 
             item {
@@ -2969,6 +2984,14 @@ private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                     }
                 }
 
+                if (game.isLocalCpuGame) {
+                    item {
+                        OutlinedButton(
+                            onClick = viewModel::leaveRoom,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("保存してメニューへ戻る") }
+                    }
+                }
                 item { TurnOrderStrip(game) }
 
                 item {
