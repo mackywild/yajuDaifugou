@@ -259,3 +259,21 @@ test('HTML shell loads extracted CSS and classic script in safe order',()=>{
     assert.ok(fs.statSync(path.join(base,name)).size>100,name);
   }
 });
+
+test('Three.js build CI uses least privilege and validates rather than commits',()=>{
+  const workflow=fs.readFileSync(path.join(base,'../../../../.github/workflows/build-rule-theater.yml'),'utf8');
+  const webWorkflow=fs.readFileSync(path.join(base,'../../../../.github/workflows/web-turn-notice.yml'),'utf8');
+  assert.match(workflow,/branches: \[refDev, deskDevlop\]/);
+  assert.match(workflow,/  pull_request:\s*\n/);
+  assert.match(workflow,/permissions:\s*\n  contents: read/);
+  assert.match(workflow,/npm ci --no-audit --no-fund/);
+  assert.match(workflow,/npm run build:3d/);
+  assert.match(workflow,/git diff --exit-code -- package-lock\.json src\/main\/resources\/static\/js\/rule-theater-3d\.bundle\.js/);
+  assert.doesNotMatch(workflow,/npm install --package-lock-only|contents: write|git push|git commit|git add/);
+  assert.doesNotMatch(workflow,/ref: refDev|github\.ref == 'refs\/heads\/refDev'/);
+  const pr=webWorkflow.slice(webWorkflow.indexOf('  pull_request:'));
+  for(const source of ['package.json','package-lock.json','vite.rule-theater.config.mjs',
+    'src/main/resources/static/js/rule-theater-3d.bundle.js']){
+    assert.ok(pr.includes("'"+source+"'"),'PR path filter missing '+source);
+  }
+});
