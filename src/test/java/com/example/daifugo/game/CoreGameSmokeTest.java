@@ -77,7 +77,7 @@ class CoreGameSmokeTest {
     }
 
     @Test
-    void スペード3上がりは反則上がりとして最下位になる() {
+    void 通常のスペード3上がりは許可される() {
         Player a = new Player("a", "A");
         Player b = new Player("b", "B");
         Card spadeThree = new Card(Mark.SPADE, Rank.THREE);
@@ -89,8 +89,8 @@ class CoreGameSmokeTest {
 
         createEngine().play(state, "a", List.of(spadeThree));
 
-        assertEquals(2, a.getRank());
-        assertEquals(1, b.getRank());
+        assertEquals(1, a.getRank());
+        assertEquals(2, b.getRank());
     }
 
     private GameEngine createEngine() {
