@@ -369,6 +369,7 @@ final class DaifugoViewModel: ObservableObject {
         if previous?.matchId != next.matchId {
             lastHandledEventId = 0
             ruleCutIns.removeAll()
+            multiplayerEventHistory.removeAll()
         }
         processGameEvents(next)
         let turnChanged = previous?.currentPlayerId != next.currentPlayerId
