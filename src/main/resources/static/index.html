@@ -1402,6 +1402,7 @@ function recordMatchProgress(state){
 function byId(id){ return document.getElementById(id); }
 function showOnly(id){
   if(id!=='gameScreen')TurnNotice.reset();
+  if(id!=='gameScreen' && typeof RuleTheater!=='undefined' && RuleTheater.isOpen())RuleTheater.close();
   screens.forEach(function(screenId){ byId(screenId).classList.toggle('hidden',screenId !== id); });
   document.body.classList.toggle('game-active',id==='gameScreen');
 }
@@ -1776,7 +1777,6 @@ async function restoreOrMenu(){
 
 function showMenu(){
   byId('soloResumePanel').classList.toggle('hidden',!localStorage.getItem(SOLO_SAVE_KEY));
-  if(RuleTheater.isOpen())RuleTheater.close();
   resetSpectatorView();
   cancelCpuSequence();
   closeRealtime();
