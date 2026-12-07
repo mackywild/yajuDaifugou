@@ -13,6 +13,7 @@ enum DaifugoScreen {
 }
 
 enum RuleCutInKind: Equatable {
+    case yajuSevenTransfer
     case jackBack
     case earlyShot
 }
@@ -38,6 +39,7 @@ final class DaifugoViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var infoMessage: String?
     @Published var ruleCutIns: [RuleCutInNotice] = []
+    @Published var multiplayerEventHistory: [String] = []
 
     // CPU戦【ひとりでイク】設定
     @Published var cpuCount = 3
@@ -387,6 +389,15 @@ final class DaifugoViewModel: ObservableObject {
             switch event.type {
             case "YAJU_AVAILABLE":
                 audio.play(.yajuAvailable)
+            case "YAJU_SEVEN_TRANSFER":
+                audio.play(.yajuAvailable)
+                ruleCutIns.append(RuleCutInNotice(
+                    id: event.id, kind: .yajuSevenTransfer, playerName: event.playerName
+                ))
+                multiplayerEventHistory.insert(
+                    "\(event.playerName)：7渡しで8と10がそろい、野獣対象に確定！", at: 0
+                )
+                multiplayerEventHistory = Array(multiplayerEventHistory.prefix(12))
             case "YAJU_SUCCESS":
                 audio.play(.yajuSuccess)
             case "JACK_BACK":
