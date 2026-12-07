@@ -103,7 +103,8 @@ public class GameStateResponseMapper {
                 room.isHost(requestPlayerId),
                 true,
                 gameState.isFinished(),
-                SevenTransferResponse.from(gameState.getPendingSevenTransfer()),
+                SevenTransferResponse.from(gameState.getPendingSevenTransfer(),
+                        gameState.getSevenTransferReceiptsFor(requestPlayerId)),
                 gameState.getEvents().stream()
                         .map(GameEventResponse::from)
                         .toList(),
