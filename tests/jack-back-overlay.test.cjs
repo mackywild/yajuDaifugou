@@ -35,6 +35,16 @@ test('JACK_BACK event is enqueued regardless of revolution state', () => {
     'The J-back effect event must not be filtered by strength mode');
 });
 
+test('rule queue blocks turn prompt and finishes before queued celebration', () => {
+  assert.match(html, /function showNextCutin\(\)\{[\s\S]*?TurnNotice\.setBlocked\(true\)/);
+  assert.match(html, /function celebrateOwnFinish\(state\)\{[\s\S]*?waitForCutins\(\)\.then/);
+  assert.match(html, /finishPending=true/);
+  assert.match(html, /if\(!cutinBusy && !finishPending/);
+  assert.match(html, /TurnNotice\.setBlocked\(cutinBusy \|\| cutinQueue\.length>0\)/);
+  assert.match(html, /if\(token!==cutinAnimationToken\)return/);
+  assert.match(html, /if\(token!==finishAnimationToken\)return/);
+});
+
 test('game script stays syntactically valid', () => {
   const script = html.match(/<script>\s*([\s\S]*?)<\/script>/);
   assert.ok(script);
