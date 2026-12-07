@@ -5,6 +5,9 @@ package com.example.daifugo.game.domain;
  * Android側ではこの種別を音声キューへ変換する。
  */
 public enum GameEventType {
+    /** プレイヤーがパスした（共有イベントIDで重複演出を防止）。 */
+    PASS,
+
     /** 8切りが発動して場が流れた。 */
     EIGHT_CUT,
 
