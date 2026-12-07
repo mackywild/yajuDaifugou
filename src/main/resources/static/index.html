@@ -131,6 +131,10 @@
       font-weight:900;letter-spacing:.25em}
     .field{display:flex;align-items:center;justify-content:center;gap:-10px;min-height:110px}
     /* 場札の上に浮かぶ立体的な特殊ルールプレート。操作を妨げない装飾専用。 */
+    .auto-pass-toggle{border:1px solid rgba(216,184,90,.55);font-size:.7rem;padding:10px 12px;white-space:nowrap}
+    .auto-pass-toggle.enabled{color:#ffe3a0;background:#26412f;border-color:#d8b85a}
+    .auto-pass-toggle:not(.enabled){opacity:.8}
+    @media(max-width:767px){body.game-active #gameScreen .auto-pass-toggle{padding:7px 8px;font-size:.65rem}}
     .field-effects{position:relative;z-index:1;display:flex;justify-content:center;align-items:center;
       flex-wrap:wrap;gap:12px;width:100%;perspective:900px;pointer-events:none;isolation:isolate}
     .field-effects:empty{display:none}
@@ -945,6 +949,7 @@
             </div>
             <div class="actions">
               <button id="passButton" class="btn dark" onclick="passTurn()">PASS</button>
+              <button id="autoPassButton" class="btn dark auto-pass-toggle" onclick="toggleAutoPass()" aria-pressed="true" title="出せるカードがない時に自動でパス">AUTO PASS ON</button>
               <button id="playButton" class="btn gold" onclick="playCards()">PLAY ▶</button>
             </div>
           </div>
@@ -1068,6 +1073,12 @@ let roomId = localStorage.getItem('yaju.pc.roomId') || '';
 let playerName = localStorage.getItem('yaju.pc.playerName') || progress.displayName || '';
 let selected = new Set();
 let currentState = null;
+const AUTO_PASS_KEY='yaju.pc.autoPass.v1';
+let autoPassEnabled=localStorage.getItem(AUTO_PASS_KEY)!=='false';
+let autoPassTimer=null;
+let autoPassPending=false;
+let autoPassAttemptKey=null;
+let passRequestPending=false;
 const SOLO_SAVE_KEY='yaju.pc.soloSaveToken.v1';
 let soloCheckpointPending=null;
 let inviteJoinInFlight = false;
@@ -1607,6 +1618,7 @@ function showMenu(){
   cancelCpuSequence();
   closeRealtime();
   stopYajuBgm();
+  cancelAutoPass();
   currentState=null;selected.clear();
   history.replaceState({},'',location.pathname);
   if(progress.daily.date!==localDateKey()){
@@ -2186,12 +2198,73 @@ async function playCards(){
   }catch(e){toast(e.message,true);}
 }
 
-async function passTurn(){
+async function passTurn(options){
+  if(cpuSequenceRunning || passRequestPending || !roomId || !currentState)return;
+  const auto=options && options.auto===true;
+  const requestRoom=roomId;
+  const requestMatch=currentState.matchId||null;
+  const self=currentState.players.find(function(p){return p.self;});
+  if(!self || currentState.finished || !currentState.started || currentState.currentPlayerId!==self.playerId
+    || (currentState.sevenTransfer||{}).pending || !currentState.field || !currentState.field.cards.length)return;
+  // 自動パスは直前の合法手候補が空であると確認できた場合だけ許可する。
+  if(auto && (!autoPassEnabled || !Array.isArray(currentState.legalMoves) || currentState.legalMoves.length!==0))return;
+  cancelAutoPass();
+  passRequestPending=true;
+  byId('passButton').disabled=true;
   try{
-    if(cpuSequenceRunning)return;
-    const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/pass',{method:'POST'});
+    const state=await api('/api/rooms/'+encodeURIComponent(requestRoom)+'/pass',{method:'POST'});
+    if(roomId!==requestRoom || !currentState || (currentState.matchId||null)!==requestMatch)return;
     selected.clear();currentState=state;render(state);
-  }catch(e){toast(e.message,true);}
+    if(auto)toast('出せるカードがないため自動パスしました');
+  }catch(e){toast((auto?'オートパス失敗：':'')+e.message,true);}
+  finally{
+    passRequestPending=false;
+    if(currentState && roomId===requestRoom)renderAutoPassToggle();
+  }
+}
+
+/** 合法手がないときのみ、同じ手番に対して一度だけパスを予約する。 */
+function scheduleAutoPass(state){
+  clearTimeout(autoPassTimer);
+  autoPassTimer=null;
+  const self=state.players.find(function(p){return p.self;});
+  const eligible=autoPassEnabled && !autoPassPending && !passRequestPending && !cpuSequenceRunning
+    && !!roomId && state.started && !state.finished && !!self && !self.rank
+    && state.currentPlayerId===self.playerId && !(state.sevenTransfer||{}).pending
+    && state.field && Array.isArray(state.field.cards) && state.field.cards.length>0
+    && Array.isArray(state.legalMoves) && state.legalMoves.length===0;
+  if(!eligible)return;
+  // 状態の更新が重なっても同一ターンへの連投を禁止。
+  const key=[roomId,state.matchId||'',self.playerId,
+    state.field.cards.map(function(c){return c.suit+':'+c.rank;}).join(','),
+    (state.events||[]).map(function(e){return e.id;}).slice(-1)[0]||0].join('|');
+  if(autoPassAttemptKey===key)return;
+  autoPassPending=true;
+  autoPassTimer=setTimeout(function(){
+    autoPassPending=false;
+    autoPassTimer=null;
+    if(currentState!==state || !autoPassEnabled || !roomId)return;
+    autoPassAttemptKey=key;
+    passTurn({auto:true});
+  },450);
+}
+function cancelAutoPass(){
+  clearTimeout(autoPassTimer);
+  autoPassTimer=null;
+  autoPassPending=false;
+}
+function renderAutoPassToggle(){
+  const button=byId('autoPassButton');
+  button.classList.toggle('enabled',autoPassEnabled);
+  button.setAttribute('aria-pressed',String(autoPassEnabled));
+  button.textContent=autoPassEnabled?'AUTO PASS ON':'AUTO PASS OFF';
+}
+function toggleAutoPass(){
+  autoPassEnabled=!autoPassEnabled;
+  localStorage.setItem(AUTO_PASS_KEY,String(autoPassEnabled));
+  cancelAutoPass();
+  renderAutoPassToggle();
+  if(autoPassEnabled && currentState)scheduleAutoPass(currentState);
 }
 
 async function prepareRematch(){
@@ -2336,6 +2409,7 @@ function render(state){
   }
   if(!state.started){renderRoom(state);return;}
   renderGame(state);
+  scheduleAutoPass(state);
   TurnNotice.update(state);
   celebrateOwnFinish(state);
   maybeStartCpuSequence();
@@ -2572,8 +2646,9 @@ function renderGame(state){
 
   const seven=state.sevenTransfer||{};
   const transfer=!!self && seven.pending && seven.sourcePlayerId===self.playerId;
+  renderAutoPassToggle();
   const legalSelection=isCurrentSelectionLegal(state);
-  byId('passButton').disabled=cpuSequenceRunning || !myTurn || transfer || !state.field.cards.length;
+  byId('passButton').disabled=passRequestPending || cpuSequenceRunning || !myTurn || transfer || !state.field.cards.length;
   byId('playButton').disabled=cpuSequenceRunning || !myTurn || !legalSelection;
   byId('playButton').textContent=transfer?'TRANSFER '+selected.size+'/'+seven.cardCount+' ▶':'PLAY '+selected.size+' ▶';
   const legalHint=byId('legalHint');
