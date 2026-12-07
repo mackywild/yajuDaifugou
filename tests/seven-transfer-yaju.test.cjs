@@ -13,6 +13,9 @@ test('seven-transfer Yaju confirmation queues named animation and persistent log
   const code = js.slice(from, to);
   assert.match(code,/cutinQueue\.push\(/);
   assert.match(code,/main:'野獣確定'/);
+  assert.match(code,/simple:true/);
+  assert.match(code,/title:''/);
+  assert.match(code,/playLog\.unshift\(e\.playerName\+'：野獣確定'\)/);
   assert.match(code,/playerIds:\[e\.playerId\]/);
   assert.match(code,/players:\[e\.playerName\]/);
   assert.match(code,/playLog\.unshift\(e\.playerName/);
