@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.example.daifugo.game.mode.GameMode;
+import com.example.daifugo.game.save.SoloGameSnapshot;
 
 /** ローカルサーバーディスクへCPU戦を原子的に保存。トークンは再開権限として扱う。 */
 @Service
