@@ -65,6 +65,7 @@ data class YajuCutIn(
 )
 
 enum class RuleCutInType {
+    PASS,
     EIGHT_CUT,
     JACK_BACK,
     EARLY_SHOT,
@@ -979,6 +980,7 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
 
         val newRuleCutIns = unseen.mapNotNull { event ->
             val type = when (event.type) {
+                "PASS" -> if (!state.isLocalCpuGame && state.players.none { it.playerId == event.playerId && it.self }) RuleCutInType.PASS else null
                 "EIGHT_CUT" -> RuleCutInType.EIGHT_CUT
                 "JACK_BACK" -> RuleCutInType.JACK_BACK
                 "EARLY_SHOT" -> RuleCutInType.EARLY_SHOT
@@ -988,6 +990,14 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         }
         if (newRuleCutIns.isNotEmpty()) {
             update { copy(ruleCutIns = ruleCutIns + newRuleCutIns) }
+        }
+        if (!state.isLocalCpuGame) {
+            val passes = unseen.filter { it.type == "PASS" }
+            if (passes.isNotEmpty()) {
+                update { copy(multiplayerEventHistory = (
+                    passes.asReversed().map { "${it.playerName}：PASS" } + multiplayerEventHistory
+                ).take(12)) }
+            }
         }
 
         lastHandledEventId = maxOf(lastHandledEventId, unseen.maxOf { it.id })
