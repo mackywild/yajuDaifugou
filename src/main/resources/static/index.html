@@ -1297,7 +1297,9 @@ function applyFirebaseProgress(cloudProgress){
       challengePlayed:0,claimedMissionIds:[]};
   }
   progress.settings=Object.assign({bgm:true,bgmVolume:55},progress.settings||{});
-  progress.settings.bgmVolume=normalizeBgmVolume(progress.settings.bgmVolume);
+  progress.settings.bgmVolume=bgmVolumePending===null
+    ? normalizeBgmVolume(progress.settings.bgmVolume)
+    : bgmVolumePending;
   playerName=progress.displayName||'';
   byId('profileName').value=playerName;
   byId('menuPlayerName').textContent=playerName;
@@ -1687,8 +1689,10 @@ function renderSettings(){
   byId('gameBgmSummaryValue').textContent='· '+(enabled?value+'%':'OFF');
 }
 
+let bgmVolumePending=null;
 function previewBgmVolume(value){
   const volume=normalizeBgmVolume(value);
+  bgmVolumePending=volume;
   progress.settings.bgmVolume=volume;
   renderSettings();
   const audio=byId('yajuBgm');
@@ -1701,15 +1705,16 @@ function saveBgmVolume(value){
   previewBgmVolume(volume);
   if(!firebaseWebEnabled){
     saveProgress();
+    bgmVolumePending=null;
     return;
   }
   // 同時更新で古い音量が上書きしないよう、保存要求を直列化する。
   bgmVolumeSaveRequest=bgmVolumeSaveRequest.catch(function(){}).then(async function(){
     try{
       await cloudUpdate('/settings/volume','PATCH',{volume:volume});
-      // クラウド更新による画面再描画の際も最後に選んだ値を保持する。
-      const sliderValue=normalizeBgmVolume(byId('gameBgmVolume').value);
-      progress.settings.bgmVolume=sliderValue;
+      // 操作が続いている間は最後に選んだ値を優先する。
+      if(bgmVolumePending===volume)bgmVolumePending=null;
+      progress.settings.bgmVolume=bgmVolumePending===null?volume:bgmVolumePending;
       renderSettings();
     }catch(error){
       toast('BGM音量の保存に失敗しました：'+error.message,true);
