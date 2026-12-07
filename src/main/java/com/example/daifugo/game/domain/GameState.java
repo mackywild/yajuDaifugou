@@ -35,6 +35,27 @@ public class GameState implements java.io.Serializable {
     /** 全端末で共有するゲームイベント履歴。 */
     private final List<GameEvent> events = new ArrayList<>();
 
+    /** 7渡しの受領通知。カードの中身は受け手本人にのみ返す。 */
+    public record SevenTransferReceipt(long id, String sourcePlayerName, String targetPlayerId, List<Card> cards) implements java.io.Serializable {
+        public SevenTransferReceipt {
+            cards = List.copyOf(cards);
+        }
+    }
+
+    private final List<SevenTransferReceipt> sevenTransferReceipts = new ArrayList<>();
+    private long nextSevenTransferReceiptId = 1L;
+
+    public void recordSevenTransfer(Player source, Player target, List<Card> cards) {
+        sevenTransferReceipts.add(new SevenTransferReceipt(
+                nextSevenTransferReceiptId++, source.getName(), target.getId(), cards));
+    }
+
+    public List<SevenTransferReceipt> getSevenTransferReceiptsFor(String playerId) {
+        return sevenTransferReceipts.stream()
+                .filter(receipt -> receipt.targetPlayerId().equals(playerId))
+                .toList();
+    }
+
     /** 次に採番するイベントID。 */
     private long nextEventId = 1L;
 
