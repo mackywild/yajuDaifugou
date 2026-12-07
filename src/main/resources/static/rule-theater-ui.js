@@ -118,7 +118,7 @@ const RuleTheater=(function(){
   function loadThreeEngine(){
     if(engine||engineLoading)return;
     const generation=++engineGeneration;
-    engineLoading=import('/js/rule-theater-3d.js')
+    engineLoading=import('/js/rule-theater-3d.bundle.js')
       .then(function(module){
         if(!playing || generation!==engineGeneration)return;
         engine=module.createRuleTheater3D(el('ruleTheaterScene'),function(label){
