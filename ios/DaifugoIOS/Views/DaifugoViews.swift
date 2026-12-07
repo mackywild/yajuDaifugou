@@ -390,6 +390,7 @@ private struct GameView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: 14) {
+                        TurnOrderView(game: game)
                         OpponentsView(game: game)
                         TableView(game: game)
                         if !viewModel.multiplayerEventHistory.isEmpty {
@@ -415,6 +416,53 @@ private struct GameView: View {
                 HandArea(game: game, me: me, viewModel: viewModel)
             }
         }
+    }
+}
+
+/** 席順を番号・矢印・手番状態で可視化。手札枚数や順位に左右されず席順は不変。 */
+private struct TurnOrderView: View {
+    let game: GameStateDTO
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("TURN ORDER / 進行順")
+                .font(.caption2.bold())
+                .foregroundStyle(casinoGold)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(Array(game.players.enumerated()), id: \.element.id) { index, player in
+                        if index > 0 {
+                            Text("→").font(.caption).foregroundStyle(casinoGold)
+                        }
+                        HStack(spacing: 5) {
+                            Text("\(index + 1)")
+                                .font(.caption.bold())
+                                .foregroundStyle(casinoGold)
+                            Text(player.playerName + (player.isSelf ? " (自分)" : ""))
+                                .font(.caption)
+                                .lineLimit(1)
+                            if player.rank != nil {
+                                Text("✓").font(.caption2).foregroundStyle(casinoGold)
+                            } else if player.playerId == game.currentPlayerId {
+                                Text("●").font(.caption2).foregroundStyle(casinoGold)
+                            }
+                        }
+                        .foregroundStyle(player.rank == nil ? Color.white : Color.white.opacity(0.48))
+                        .padding(.horizontal, 9).padding(.vertical, 6)
+                        .background(player.playerId == game.currentPlayerId
+                            ? Color(red: 0.22, green: 0.25, blue: 0.1)
+                            : Color(red: 0.04, green: 0.08, blue: 0.06))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(
+                            player.playerId == game.currentPlayerId ? casinoGold
+                                : player.isSelf ? casinoGold.opacity(0.65) : Color.white.opacity(0.14),
+                            lineWidth: 1
+                        ))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
