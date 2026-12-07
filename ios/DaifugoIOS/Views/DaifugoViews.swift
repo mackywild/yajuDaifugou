@@ -629,12 +629,12 @@ private struct RuleCutInOverlay: View {
         ZStack {
             Color.black.opacity(0.82).ignoresSafeArea()
             VStack(spacing: 12) {
-                Text(cutIn.kind == .yajuSevenTransfer ? "YAJU CHANCE"
-                     : cutIn.kind == .earlyShot ? "早漏" : "J BACK")
-                    .font(.headline)
-                    .fontWeight(.black)
-                    .foregroundStyle(cutIn.kind == .yajuSevenTransfer ? casinoGold
-                        : cutIn.kind == .earlyShot ? Color.red : Color.purple)
+                if cutIn.kind != .yajuSevenTransfer {
+                    Text(cutIn.kind == .earlyShot ? "早漏" : "J BACK")
+                        .font(.headline)
+                        .fontWeight(.black)
+                        .foregroundStyle(cutIn.kind == .earlyShot ? Color.red : Color.purple)
+                }
                 Text(cutIn.kind == .yajuSevenTransfer ? "野獣確定"
                      : cutIn.kind == .earlyShot ? "早すぎるッ！" : "バック気持ちいい")
                     .font(.system(size: 40, weight: .black))
