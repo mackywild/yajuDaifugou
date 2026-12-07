@@ -58,21 +58,16 @@ public class GameInitializerTest {
     }
 
     @Test
-    void ダイヤの3を持つプレイヤーが最初の手番になる() {
-        GameState state = createState(4);
-        GameInitializer initializer =
-            new GameInitializer(1);
-
-        initializer.initialize(state);
-
-        Card diamondThree =
-            new Card(Mark.DIAMOND, Rank.THREE);
-
-        assertTrue(
-            state.getCurrentPlayer()
-                .getHand()
-                .contains(diamondThree)
-        );
+    void 待機画面の先頭プレイヤーが最初の手番になる() {
+        // 配牌時のダイヤ3所持者にかかわらず先頭を優先する。
+        // シャッフルされたデッキに左右されないよう繰り返す。
+        for (int trial = 0; trial < 20; trial++) {
+            GameState state = createState(4);
+            new GameInitializer(1).initialize(state);
+            assertEquals(0, state.getCurrentPlayerIndex());
+            assertEquals(state.getPlayers().get(0).getId(),
+                    state.getCurrentPlayer().getId());
+        }
     }
 
     @Test
@@ -124,9 +119,9 @@ public class GameInitializerTest {
             .orElseThrow();
 
         assertTrue(maximum - minimum <= 1);
-        assertTrue(state.getCurrentPlayer().getHand().contains(
-            new Card(Mark.DIAMOND, Rank.THREE)
-        ));
+        assertEquals(0, state.getCurrentPlayerIndex());
+        assertEquals(state.getPlayers().get(0).getId(),
+                state.getCurrentPlayer().getId());
     }
 
     @Test
