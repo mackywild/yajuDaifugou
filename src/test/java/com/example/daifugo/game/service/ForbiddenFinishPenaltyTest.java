@@ -62,13 +62,18 @@ class ForbiddenFinishPenaltyTest {
     }
 
     /**
-     * スペード3で上がった場合、プレイ自体は成立し最下位になることを確認する。
+     * 通常のスペード3上がりは許可する（ジョーカー返しの特殊効果のみ反則）。
      */
     @Test
-    void spadeThreeFinish_反則上がりとして最下位になる() {
-        assertForbiddenSingleFinish(
-            new Card(Mark.SPADE, Rank.THREE)
-        );
+    void spadeThreeNormalFinish_通常上がりになる() {
+        Player first = playerWithCards("p1", new Card(Mark.SPADE, Rank.THREE));
+        Player second = playerWithCards("p2", new Card(Mark.HEART, Rank.FOUR));
+        GameState state = startedState(first, second);
+
+        gameEngine.play(state, "p1", List.of(first.getHand().get(0)));
+
+        assertEquals(1, first.getRank());
+        assertEquals(2, second.getRank());
     }
 
     /**
@@ -83,7 +88,7 @@ class ForbiddenFinishPenaltyTest {
         Player player2 = playerWithCards(
             "p2",
             new Card(Mark.SPADE, Rank.FIVE),
-            new Card(Mark.HEART, Rank.SEVEN)
+            new Card(Mark.HEART, Rank.TEN)
         );
         Player player3 = playerWithCards(
             "p3",
