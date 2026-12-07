@@ -287,7 +287,8 @@ npm run build:3d
 - バンドル定義: `vite.rule-theater.config.mjs`
 - ブラウザが読む生成物: `src/main/resources/static/js/rule-theater-3d.bundle.js`
 - `package-lock.json` と生成物は **Git管理対象**。デプロイ先のJavaサーバーではnpmを実行しません。
-- `refDev` へのThree.jsソース変更時は `.github/workflows/build-rule-theater.yml` が自動で再ビルドし、ロックファイルと配信用JSをコミットします。
+- `refDev` と `deskDevlop` への変更およびPRでは `.github/workflows/build-rule-theater.yml` がビルドを再現し、Git管理された配信用JSと一致するかを検証します。CIはファイルを更新・コミットしません。
+- 依存更新は開発側で `npm install` により `package-lock.json` を更新し、`npm ci && npm run build:3d` で生成物を更新したうえで3ファイルを一緒にコミットしてください。
 - WebGL非対応やJSの読み込み失敗時はCSSフォールバックが継続動作します。
 - 依存関係を更新するときは `package.json` のバージョンを変更し、生成物・ロックファイル・Web自動テスト結果を合わせてレビューしてください。
 
