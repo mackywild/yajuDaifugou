@@ -635,7 +635,119 @@
   .seven-received-panel{width:min(580px,95vw);padding:25px 18px;text-align:center;border:2px solid var(--gold);border-radius:22px;background:#181a25;box-shadow:0 16px 55px #000b}
   .seven-received-cards{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:24px 0}
   .seven-received-cards .card{transform:scale(1.3);margin:10px;pointer-events:none}
-  </style>
+  
+    /* RULE THEATER: 対戦画面専用の立体ルール図鑑 */
+    .rule-theater{position:fixed;inset:0;z-index:8000;background:rgba(0,0,0,.89);
+      backdrop-filter:blur(13px);display:grid;place-items:center;padding:14px}
+    .rule-theater.hidden{display:none}
+    .rule-theater-panel{width:min(1050px,100%);max-height:min(94dvh,940px);overflow:auto;
+      background:radial-gradient(ellipse at 50% -30%,#31543e 0%,transparent 53%),#090d0b;
+      border:1px solid #e0b85e;border-radius:24px;box-shadow:0 0 70px #d8a9482a,0 30px 100px #000;
+      padding:clamp(12px,2.5vw,24px)}
+    .rule-theater-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .rule-theater-head h2{margin:2px 0 4px;font-size:clamp(1.25rem,3.5vw,2rem)}
+    .rule-theater-nav{display:flex;gap:7px;overflow:auto;padding:14px 0;scrollbar-width:thin}
+    .rule-theater-tab{flex:0 0 auto;background:#141d17;color:#d1dccd;border:1px solid #465748;
+      border-radius:12px;padding:9px 12px;font-size:.85rem;font-weight:900;cursor:pointer}
+    .rule-theater-tab.active{background:linear-gradient(135deg,#80581c,#c29c40);border-color:#ffe0a0;color:white;
+      box-shadow:0 0 22px #f0c65c50}
+    .rule-theater-scene{position:relative;isolation:isolate;overflow:hidden;min-height:350px;
+      perspective:1050px;transform-style:preserve-3d;border-radius:20px;border:2px solid #9d7e42;
+      background:radial-gradient(ellipse at 50% 65%,#1c825f 0%,#104c38 37%,#071b15 85%)}
+    .rule-theater-scene:before{content:"";position:absolute;inset:-60%;opacity:.22;pointer-events:none;
+      background:repeating-conic-gradient(from 18deg,transparent 0deg 22deg,#ffedaa24 23deg 25deg);
+      animation:ruleTheaterAura 19s linear infinite}
+    .rule-theater-scene:after{content:"";position:absolute;inset:0;pointer-events:none;
+      box-shadow:inset 0 0 70px #000b}
+    .rule-theater-scene[data-theme="revolution"]{border-color:#f6d078}
+    .rule-theater-scene[data-theme="jackBack"]{border-color:#c39dff}
+    .rule-theater-scene[data-theme="forbidden"]{border-color:#ff8992}
+    .rule-theater-kicker{position:absolute;top:12px;left:0;right:0;text-align:center;
+      font-size:.72rem;letter-spacing:.25em;color:#ffe3a1;font-weight:1000}
+    .rule-theater-grid{position:relative;z-index:1;display:grid;grid-template-columns:1fr .7fr 1fr;
+      align-items:center;gap:10px;min-height:315px;padding:48px 18px 25px}
+    .rule-theater-zone{min-width:0;display:grid;justify-items:center;gap:8px;align-content:center}
+    .rule-theater-zone-label{font-size:.75rem;font-weight:900;letter-spacing:.12em;color:#eed79b;text-shadow:0 2px 3px #000}
+    .rule-theater-cards{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;
+      gap:5px;min-height:120px;transform-style:preserve-3d}
+    .rule-theater-card{width:clamp(38px,6vw,68px);aspect-ratio:5/7;background:linear-gradient(140deg,#fff,#eee8d9);
+      border:2px solid #f7f2e6;border-radius:8px;position:relative;display:grid;place-items:center;
+      color:#171917;box-shadow:3px 5px 0 #afae9e,0 12px 20px #0009;
+      transform:rotateY(-13deg) rotateX(8deg);transform-style:preserve-3d;backface-visibility:hidden}
+    .rule-theater-card.red{color:#bd2635}
+    .rule-theater-card.joker{color:#aa7a10}
+    .rule-theater-card .middle{font-size:clamp(1.1rem,3vw,2rem);font-weight:900}
+    .rule-theater-card .mini-rank{position:absolute;left:5px;top:3px;font-size:.75rem;font-weight:1000}
+    .rule-theater-center{display:grid;place-items:center;gap:7px;min-width:0;text-align:center}
+    .rule-theater-impact{font-size:clamp(1.2rem,3vw,2.1rem);font-weight:1000;line-height:1.25;
+      color:#ffe4a0;text-shadow:0 4px 10px #000,0 0 22px #ffcd635a;opacity:0;transform:scale(.5) rotateX(35deg)}
+    .rule-theater-impact.revealed{animation:ruleTheaterImpact .7s cubic-bezier(.15,1.5,.3,1) forwards}
+    .rule-theater-result{color:#f2e9bb;font-size:.81rem;max-width:180px;line-height:1.5}
+    .rule-theater-grid .rule-theater-zone.after .rule-theater-cards{opacity:.2;transform:scale(.85);
+      transition:opacity .3s,transform .5s}
+    .rule-theater-grid .rule-theater-zone.after.revealed .rule-theater-cards{opacity:1;transform:scale(1)}
+    .rule-theater-grid .rule-theater-zone.before.playing .rule-theater-card{
+      animation:ruleTheaterDeal .9s cubic-bezier(.17,.75,.2,1) both;
+      animation-delay:calc(var(--card-index) * 90ms)}
+    .rule-theater-grid .rule-theater-zone.after.revealed .rule-theater-card{
+      animation:ruleTheaterLand .6s cubic-bezier(.18,1.2,.35,1) both;
+      animation-delay:calc(var(--card-index) * 70ms)}
+    .rule-theater-burst{position:absolute;z-index:0;inset:8%;pointer-events:none;opacity:0;border-radius:50%;
+      background:radial-gradient(circle,#fff8c0 0%,#e5b85a5b 12%,transparent 65%);transform:scale(.25)}
+    .rule-theater-burst.active{animation:ruleTheaterBurst .75s ease-out forwards}
+    .rule-theater-sparks{position:absolute;z-index:2;inset:0;pointer-events:none;overflow:hidden}
+    .rule-theater-spark{position:absolute;left:50%;top:50%;width:5px;height:22px;border-radius:10px;
+      background:linear-gradient(#fff,#ffcc65,transparent);box-shadow:0 0 16px #ffd15e;
+      transform-origin:center 0;animation:ruleTheaterSpark .8s ease-out both}
+    .rule-theater-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;
+      padding-top:14px}
+    .rule-theater-description{flex:1 1 350px;font-size:.86rem;line-height:1.8;color:#dde8d9}
+    .rule-theater-description strong{color:#ffe6a7;font-size:1rem}
+    .rule-theater-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .rule-theater-controls button{min-width:86px}
+    .rule-theater-step{color:#b9c6b9;font-size:.74rem}
+    @keyframes ruleTheaterAura{to{transform:rotate(360deg)}}
+    @keyframes ruleTheaterDeal{
+      0%{transform:translate3d(0,0,0) rotateY(-13deg) rotateX(8deg);opacity:1}
+      52%{transform:translate3d(65px,-35px,100px) rotateY(150deg) rotateX(20deg) scale(1.28);opacity:1}
+      100%{transform:translate3d(115px,5px,-40px) rotateY(360deg) rotateX(0) scale(.68);opacity:0}
+    }
+    @keyframes ruleTheaterLand{
+      0%{opacity:0;transform:translateY(-45px) rotateX(65deg) scale(1.45)}
+      65%{opacity:1;transform:translateY(8px) rotateX(-8deg) scale(.95)}
+      100%{opacity:1;transform:rotateY(-13deg) rotateX(8deg)}
+    }
+    @keyframes ruleTheaterImpact{
+      0%{opacity:0;transform:scale(.5) rotateX(35deg)}
+      65%{opacity:1;transform:scale(1.2) rotateX(0)}
+      100%{opacity:1;transform:scale(1) rotateX(0)}
+    }
+    @keyframes ruleTheaterBurst{
+      0%{opacity:0;transform:scale(.25)} 35%{opacity:.9} 100%{opacity:0;transform:scale(2)}
+    }
+    @keyframes ruleTheaterSpark{
+      0%{opacity:1;transform:rotate(var(--angle)) translateY(-20px) scale(.6)}
+      100%{opacity:0;transform:rotate(var(--angle)) translateY(-155px) scale(1)}
+    }
+    @media(max-width:680px){
+      .rule-theater{padding:5px}
+      .rule-theater-panel{max-height:97dvh;padding:10px;border-radius:14px}
+      .rule-theater-scene{min-height:295px}
+      .rule-theater-grid{min-height:270px;padding:40px 8px 15px;grid-template-columns:1fr .7fr 1fr;gap:3px}
+      .rule-theater-cards{gap:2px;min-height:102px}
+      .rule-theater-card{width:clamp(32px,8.1vw,53px);border-width:1px}
+      .rule-theater-card .mini-rank{font-size:.59rem}
+      .rule-theater-zone-label{font-size:.59rem}
+      .rule-theater-result{font-size:.68rem}
+      .rule-theater-impact{font-size:clamp(1rem,4vw,1.4rem)}
+    }
+    @media(prefers-reduced-motion:reduce){
+      .rule-theater-scene:before,.rule-theater-spark,.rule-theater-burst,
+      .rule-theater-impact.revealed,.rule-theater-grid .rule-theater-zone.before.playing .rule-theater-card,
+      .rule-theater-grid .rule-theater-zone.after.revealed .rule-theater-card{animation:none!important}
+      .rule-theater-impact.revealed{opacity:1;transform:none}
+    }
+</style>
 </head>
 <body>
 <div class="app-bg"></div>
@@ -957,6 +1069,7 @@
           <div class="hud-title">MATCH STATUS</div>
           <div id="turnBanner" class="turn-banner">WAITING...</div>
           <div id="rulePills" class="rules"></div>
+          <button id="ruleTheaterOpen" class="btn gold wide" type="button" onclick="openRuleTheater()" style="margin-top:9px">♛ 3D RULE MANUAL</button>
           <div id="transferNotice" class="form-section hidden" style="margin-top:12px"></div>
           <button id="soloSuspendButton" class="btn dark wide hidden" style="margin-top:10px" onclick="suspendSoloGame()">保存してメニューへ戻る</button>
           <details class="game-bgm-controls" id="gameBgmControls">
@@ -1033,6 +1146,47 @@
 <div id="cpuActionOverlay" class="cpu-overlay hidden" aria-live="polite">
   <div id="cpuThinking" class="cpu-thinking hidden"></div>
   <div id="cpuActionStage"></div>
+</div>
+
+
+<div id="ruleTheater" class="rule-theater hidden" role="dialog" aria-modal="true" aria-labelledby="ruleTheaterTitle">
+  <div class="rule-theater-panel">
+    <div class="rule-theater-head">
+      <div><div class="eyebrow">YAJU RULE THEATER</div><h2 id="ruleTheaterTitle">実戦3Dルール図鑑</h2></div>
+      <button type="button" class="btn dark" onclick="closeRuleTheater()">✕ CLOSE</button>
+    </div>
+    <div id="ruleTheaterTabs" class="rule-theater-nav" aria-label="ルール一覧"></div>
+    <div id="ruleTheaterScene" class="rule-theater-scene">
+      <div class="rule-theater-kicker">HOW TO ACTIVATE · MINIMUM HAND</div>
+      <div class="rule-theater-burst" id="ruleTheaterBurst"></div>
+      <div class="rule-theater-sparks" id="ruleTheaterSparks"></div>
+      <div class="rule-theater-grid">
+        <div id="ruleTheaterBefore" class="rule-theater-zone before">
+          <div class="rule-theater-zone-label">出すカード</div>
+          <div class="rule-theater-cards"></div>
+        </div>
+        <div class="rule-theater-center">
+          <div id="ruleTheaterImpact" class="rule-theater-impact"></div>
+          <div id="ruleTheaterResult" class="rule-theater-result"></div>
+        </div>
+        <div id="ruleTheaterAfter" class="rule-theater-zone after">
+          <div class="rule-theater-zone-label">出した後の場</div>
+          <div class="rule-theater-cards"></div>
+        </div>
+      </div>
+    </div>
+    <div class="rule-theater-bottom">
+      <div class="rule-theater-description">
+        <strong id="ruleTheaterSummary"></strong>
+        <div id="ruleTheaterDetail"></div>
+      </div>
+      <div class="rule-theater-controls">
+        <span id="ruleTheaterStep" class="rule-theater-step"></span>
+        <button class="btn dark" type="button" onclick="replayRuleTheater()">↻ REPLAY</button>
+        <button class="btn gold" type="button" onclick="nextRuleTheater()">NEXT ▶</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="cutin" class="cutin hidden">
@@ -2608,6 +2762,104 @@ function renderTurnOrder(state){
     root.appendChild(item);
   });
 }
+
+
+/* ルール解説は実ゲーム状態を変更しない独立デモ。サーバーへ操作を送らない。 */
+const RuleTheater=(function(){
+  const card=(s,r)=>({suit:s,rank:r,joker:r==='JOKER'});
+  const samples=[
+    {id:'revolution',label:'♛ 革命',rule:'revolution',theme:'revolution',cards:[card('SPADE','FIVE'),card('HEART','FIVE'),card('DIAMOND','FIVE'),card('CLUB','FIVE')],after:[card('SPADE','FIVE'),card('HEART','FIVE'),card('DIAMOND','FIVE'),card('CLUB','FIVE')],impact:'革命発動！',summary:'5の4枚組で革命',detail:'同じ数字を4枚出すとカードの強さが反転。もう一度革命すると元に戻る。'},
+    {id:'eightCut',label:'✦ 8切り',rule:'eightCut',cards:[card('SPADE','EIGHT')],after:[],impact:'8 CUT!',summary:'8を1枚出す',detail:'8を出すと場が流れ、フィールドが空になる。演出ではカードが消滅する。'},
+    {id:'markLock',label:'♥ 縛り',rule:'markLock',cards:[card('HEART','NINE')],after:[card('HEART','NINE')],impact:'♥ 縛り!',summary:'場の♥6に♥9を出す',detail:'直前の場札と同じマークの単体カードで返すと、場が流れるまでそのマークに縛られる。',context:'前の場：♥6'},
+    {id:'sevenTransfer',label:'➜ 7渡し',rule:'sevenTransfer',cards:[card('CLUB','SEVEN'),card('SPADE','ACE')],after:[card('CLUB','SEVEN')],impact:'7 TRANSFER!',summary:'7♣を出し、A♠を渡す',detail:'7を1枚出した後、手札から1枚選んで次の未上がりプレイヤーに渡す。右側は渡した後の場。',context:'渡すカード：A♠'},
+    {id:'jackBack',label:'↕ 11バック',rule:'jackBack',theme:'jackBack',cards:[card('DIAMOND','JACK')],after:[card('DIAMOND','JACK')],impact:'J BACK!',summary:'Jを1枚出す',detail:'場が流れるまで強さが一時的に反転する。革命と同時発動した場合は反転効果が相殺される。'},
+    {id:'forbidden',label:'✕ 禁止上がり',rule:'forbiddenFinish',theme:'forbidden',cards:[card('SPADE','TWO')],after:[card('SPADE','TWO')],impact:'反則上がり!',summary:'最後の1枚が♠2（通常時）',detail:'カードは場に出るが、禁止上がりでは反則として最下位になる。最強札は通常2、革命・Jバックによる強弱反転時は3。8・JOKER等も対象。'},
+    {id:'yaju',label:'♛ 野獣ルール',rule:'yajuRule',cards:[card('HEART','EIGHT'),card('SPADE','TEN')],after:[card('HEART','EIGHT'),card('SPADE','TEN')],impact:'野獣確定!',summary:'手札に8と10が1枚ずつ揃う',detail:'8と10を両方持つと野獣対象になる。最終局面では8を全部出し、その後10を全部出すことで野獣上がり。右側は配牌例（場札ではない）。',context:'右側：成立時の手札'}
+  ];
+  let items=[],index=0,timers=[],playing=false,previousFocus=null;
+  const el=id=>document.getElementById(id);
+  const schedule=(fn,ms)=>{timers.push(setTimeout(fn,ms));};
+  const clear=()=>{timers.forEach(clearTimeout);timers=[];};
+  function renderCards(host,cards){
+    const row=host.querySelector('.rule-theater-cards');
+    row.replaceChildren();
+    cards.forEach((c,i)=>{
+      const node=document.createElement('div');
+      node.className='rule-theater-card'+(['HEART','DIAMOND'].includes(c.suit)?' red':'')+(c.joker?' joker':'');
+      node.style.setProperty('--card-index',i);
+      const top=document.createElement('span');top.className='mini-rank';
+      top.textContent=rankText(c.rank);
+      const center=document.createElement('span');center.className='middle';
+      center.textContent=symbol(c.suit);
+      node.append(top,center);row.append(node);
+    });
+  }
+  function restart(){
+    clear();
+    if(!playing || !items.length)return;
+    const item=items[index],before=el('ruleTheaterBefore'),after=el('ruleTheaterAfter');
+    const impact=el('ruleTheaterImpact'),burst=el('ruleTheaterBurst'),sparks=el('ruleTheaterSparks');
+    before.classList.remove('playing');after.classList.remove('revealed');impact.classList.remove('revealed');
+    burst.classList.remove('active');sparks.replaceChildren();
+    renderCards(before,item.cards);
+    renderCards(after,item.after);
+    impact.textContent=item.impact;
+    el('ruleTheaterResult').textContent=item.context||'発動条件 → 結果';
+    // 同じ要素でアニメーションを繰り返せるよう再描画を確定
+    void before.offsetWidth;
+    schedule(()=>{before.classList.add('playing');},280);
+    schedule(()=>{
+      after.classList.add('revealed');impact.classList.add('revealed');burst.classList.add('active');
+      for(let j=0;j<16;j++){
+        const particle=document.createElement('span');particle.className='rule-theater-spark';
+        particle.style.setProperty('--angle',j*22.5+'deg');sparks.append(particle);
+      }
+    },1320);
+  }
+  function select(next){
+    index=(next+items.length)%items.length;
+    el('ruleTheaterScene').dataset.theme=items[index].theme||'default';
+    el('ruleTheaterStep').textContent=(index+1)+' / '+items.length;
+    el('ruleTheaterSummary').textContent=items[index].summary;
+    el('ruleTheaterDetail').textContent=items[index].detail;
+    const tabs=el('ruleTheaterTabs');tabs.replaceChildren();
+    items.forEach((item,i)=>{
+      const button=document.createElement('button');button.type='button';
+      button.className='rule-theater-tab'+(i===index?' active':'');
+      button.textContent=item.label;
+      button.setAttribute('aria-pressed',String(i===index));
+      button.onclick=()=>select(i);tabs.append(button);
+    });
+    tabs.children[index]?.scrollIntoView({block:'nearest',inline:'nearest'});
+    restart();
+  }
+  function open(){
+    if(!currentState || !currentState.started || currentState.finished)return;
+    const rules=currentState.ruleSettings||{};
+    items=samples.filter(s=>rules[s.rule]===true);
+    if(!items.length){toast('この対戦で有効な特殊ルールはありません');return;}
+    previousFocus=document.activeElement;
+    playing=true;
+    el('ruleTheater').classList.remove('hidden');
+    select(0);
+    el('ruleTheater').querySelector('.rule-theater-head button').focus();
+  }
+  function close(){
+    if(!playing)return;
+    playing=false;clear();el('ruleTheater').classList.add('hidden');
+    previousFocus?.focus?.();
+  }
+  return {open,close,next:()=>{if(playing)select(index+1);},replay:()=>{if(playing)restart();},isOpen:()=>playing};
+})();
+function openRuleTheater(){RuleTheater.open();}
+function closeRuleTheater(){RuleTheater.close();}
+function nextRuleTheater(){RuleTheater.next();}
+function replayRuleTheater(){RuleTheater.replay();}
+document.addEventListener('keydown',function(e){
+  if(!RuleTheater.isOpen())return;
+  if(e.key==='Escape'){e.preventDefault();closeRuleTheater();}
+  if(e.key==='ArrowRight'){e.preventDefault();nextRuleTheater();}
+});
 
 function renderGame(state){
   showOnly('gameScreen');
