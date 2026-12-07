@@ -2180,6 +2180,10 @@ async function resumeSoloGame(){
     bindRoom(state.roomId);
     currentState=state;
     selected.clear();
+    // 中断前に通知済みの過去イベントを再演出しない。
+    lastEventId=Math.max(0,...(state.events||[]).map(function(event){return event.id;}));
+    sessionStorage.setItem('yaju.pc.lastEventId',String(lastEventId));
+    sessionStorage.setItem('yaju.pc.lastEventMatchId',state.matchId||state.roomId);
     render(state);
     connectSocket();
   }catch(error){
