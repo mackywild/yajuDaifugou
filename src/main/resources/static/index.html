@@ -99,6 +99,23 @@
     .badge.gold{color:var(--gold);border:1px solid rgba(216,184,90,.25)}
     .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px}
     .table-panel{padding:16px}
+    .turn-order{display:flex;gap:5px;align-items:center;overflow-x:auto;padding:5px 1px 9px;scrollbar-width:thin;scrollbar-color:var(--gold) transparent}
+    .turn-order-label{flex:0 0 auto;font-size:.66rem;color:var(--gold2);font-weight:900;margin-right:4px}
+    .turn-order-player{display:flex;align-items:center;gap:5px;flex:0 0 auto;max-width:155px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;background:#09140e;font-size:.72rem;white-space:nowrap}
+    .turn-order-player .order-num{display:grid;place-items:center;width:19px;height:19px;flex:0 0 auto;border-radius:50%;background:#1c3929;color:var(--gold2);font-size:.65rem;font-weight:900}
+    .turn-order-player .order-name{overflow:hidden;text-overflow:ellipsis;max-width:92px}
+    .turn-order-player.active{border-color:var(--gold);background:#35401a;color:#fff;box-shadow:0 0 0 1px rgba(216,184,90,.22) inset}
+    .turn-order-player.self{outline:1px dashed rgba(216,184,90,.55);outline-offset:-3px}
+    .turn-order-player.finished{opacity:.48}
+    .turn-order-arrow{flex:0 0 auto;font-size:.78rem;color:var(--gold)}
+    @media(max-width:767px){
+      body.game-active #gameScreen .turn-order{padding:3px 0 5px;gap:3px;scrollbar-width:none}
+      body.game-active #gameScreen .turn-order::-webkit-scrollbar{display:none}
+      body.game-active #gameScreen .turn-order-player{padding:3px 6px;gap:4px;font-size:.65rem;max-width:118px}
+      body.game-active #gameScreen .turn-order-player .order-name{max-width:61px}
+      body.game-active #gameScreen .turn-order-label{font-size:.58rem}
+      body.game-active #gameScreen .turn-order-arrow{font-size:.65rem}
+    }
     .opponents{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
     .opponent{min-width:155px;padding:10px;border-radius:14px;border:1px solid var(--line);background:#060a08}
     .opponent.active{border-color:var(--gold)}
@@ -830,6 +847,7 @@
     <section id="gameScreen" class="screen hidden">
       <div class="game-layout">
         <div class="panel table-panel">
+          <div id="turnOrder" class="turn-order" aria-label="プレイヤーの進行順"></div>
           <div id="opponents" class="opponents"></div>
           <div class="felt">
             <div id="field" class="field"></div>
@@ -2262,12 +2280,48 @@ function renderRoom(state){
   });
 }
 
+function renderTurnOrder(state){
+  const root=byId('turnOrder');
+  root.replaceChildren();
+  const label=document.createElement('span');
+  label.className='turn-order-label';
+  label.textContent='TURN ORDER';
+  root.appendChild(label);
+  (state.players||[]).forEach(function(player,index){
+    if(index>0){
+      const arrow=document.createElement('span');
+      arrow.className='turn-order-arrow';
+      arrow.textContent='→';
+      arrow.setAttribute('aria-hidden','true');
+      root.appendChild(arrow);
+    }
+    const item=document.createElement('span');
+    item.className='turn-order-player'
+      +(player.playerId===state.currentPlayerId?' active':'')
+      +(player.self?' self':'')
+      +(player.rank?' finished':'');
+    item.dataset.playerId=player.playerId;
+    const number=document.createElement('span');
+    number.className='order-num';
+    number.textContent=String(index+1);
+    const name=document.createElement('span');
+    name.className='order-name';
+    name.textContent=player.playerName+(player.self?' (自分)':'');
+    item.appendChild(number);
+    item.appendChild(name);
+    item.title=(index+1)+'番目: '+player.playerName
+      +(player.rank?' / '+player.rank+'位':player.playerId===state.currentPlayerId?' / 現在の手番':'');
+    root.appendChild(item);
+  });
+}
+
 function renderGame(state){
   showOnly('gameScreen');
   const self=state.players.find(function(p){return p.self;});
   const spectator=!!self && !!self.rank && !state.finished;
   const opponents=state.players.filter(function(p){return !p.self;});
   const myTurn=!spectator && !!self && state.currentPlayerId===self.playerId;
+  renderTurnOrder(state);
   byId('selfName').textContent=self?self.playerName:'';
   byId('handCount').textContent=spectator?'SPECTATING':((self?self.handCount:0)+' CARDS');
   renderSettings();
