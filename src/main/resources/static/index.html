@@ -718,6 +718,7 @@
         <div id="inviteNotice" class="form-section hidden" style="margin-bottom:14px;border-color:rgba(216,184,90,.4)">
           <div class="hud-title">ROOM INVITE DETECTED</div>
           <div id="inviteText"></div>
+          <button id="inviteSwitchButton" type="button" class="btn gold hidden" style="margin-top:10px" onclick="switchToInvitedRoom()">現在の部屋を退出して招待先へ参加</button>
         </div>
         <div class="form-grid">
           <div class="form-section">
@@ -958,6 +959,8 @@ let roomId = localStorage.getItem('yaju.pc.roomId') || '';
 let playerName = localStorage.getItem('yaju.pc.playerName') || progress.displayName || '';
 let selected = new Set();
 let currentState = null;
+let inviteJoinInFlight = false;
+let inviteStatusMessage = '';
 let socket = null;
 let reconnectTimer = null;
 let pollTimer = null;
@@ -1209,13 +1212,32 @@ async function bootstrap(){
   }
 }
 
+function invitedRoomId(){
+  const query=new URLSearchParams(location.search).get('room');
+  if(query!==null){
+    const normalized=query.trim().toLowerCase();
+    if(/^[a-f0-9]{8}$/.test(normalized)){
+      localStorage.setItem('yaju.pc.inviteRoom',normalized);
+    }else{
+      localStorage.removeItem('yaju.pc.inviteRoom');
+      inviteStatusMessage='招待リンクのルームIDが不正です。';
+    }
+  }
+  const stored=localStorage.getItem('yaju.pc.inviteRoom')||'';
+  return /^[a-f0-9]{8}$/.test(stored)?stored:'';
+}
+
 function showTitleAfterLogin(){
   if(maintenanceVisible)return;
   byId('bootScreen').classList.add('hidden');
   byId('firebaseLogin').classList.add('hidden');
+  invitedRoomId();
+  if(invitedRoomId()){
+    // 既存のログイン・プロフィール準備が整っていればタイトルを経由しない。
+    startFromTitle();
+    return;
+  }
   byId('titleScreen').classList.remove('hidden');
-  const invited=new URLSearchParams(location.search).get('room');
-  if(invited)localStorage.setItem('yaju.pc.inviteRoom',invited.toLowerCase());
 }
 
 function showGoogleLogin(message){
@@ -1448,6 +1470,11 @@ async function saveProfile(){
 
 async function restoreOrMenu(){
   byId('menuPlayerName').textContent=playerName;
+  const invite=invitedRoomId();
+  if(invite){
+    await enterInvitedRoom(invite);
+    return;
+  }
   if(roomId){
     try{
       const state=await api('/api/rooms/'+encodeURIComponent(roomId)+'/state');
@@ -1744,11 +1771,13 @@ async function toggleBgm(){
 
 function openMultiplayer(){
   showOnly('multiScreen');
-  const invited=localStorage.getItem('yaju.pc.inviteRoom')||'';
+  const invited=invitedRoomId();
+  byId('inviteSwitchButton').classList.add('hidden');
   if(invited){
     byId('roomIdInput').value=invited;
     byId('inviteNotice').classList.remove('hidden');
-    byId('inviteText').innerHTML='招待されたルーム <strong class="room-code">'+esc(invited)+'</strong> に参加できます。';
+    byId('inviteText').textContent=inviteStatusMessage||
+      '招待ルーム '+invited+' に参加できます。';
   }else{
     byId('inviteNotice').classList.add('hidden');
   }
@@ -1825,18 +1854,86 @@ async function createAllYajuRoom(){
   }catch(e){toast(e.message,true);}
 }
 
+async function joinRoomById(id){
+  const response=await api('/api/rooms/'+encodeURIComponent(id)+'/join',{
+    method:'POST',body:JSON.stringify({playerName:playerName})
+  });
+  localStorage.removeItem('yaju.pc.inviteRoom');
+  inviteStatusMessage='';
+  bindRoom(response.roomId);
+  await refreshState();
+  connectSocket();
+}
+
 async function joinRoom(){
   try{
     const id=byId('roomIdInput').value.trim().toLowerCase();
-    if(!id){toast('ルームIDを入力してください',true);return;}
-    const response=await api('/api/rooms/'+encodeURIComponent(id)+'/join',{
-      method:'POST',body:JSON.stringify({playerName:playerName})
-    });
-    localStorage.removeItem('yaju.pc.inviteRoom');
-    bindRoom(response.roomId);
-    await refreshState();
-    connectSocket();
+    if(!/^[a-f0-9]{8}$/.test(id)){toast('8文字の正しいルームIDを入力してください',true);return;}
+    await joinRoomById(id);
   }catch(e){toast(e.message,true);}
+}
+
+/**
+ * 招待URLから認証・プロフィール登録後に入室する。
+ * 既存の対戦部屋は自動退出しない。セッションの正本で所属を確認する。
+ */
+async function enterInvitedRoom(id){
+  if(inviteJoinInFlight)return;
+  inviteJoinInFlight=true;
+  try{
+    if(roomId){
+      try{
+        const existing=await api('/api/rooms/'+encodeURIComponent(roomId)+'/state');
+        if(roomId===id){
+          localStorage.removeItem('yaju.pc.inviteRoom');
+          inviteStatusMessage='';
+          currentState=existing;
+          render(existing);
+          connectSocket();
+          return;
+        }
+        inviteStatusMessage='別の部屋に参加中です。招待先に移るには現在の部屋を退出してください。';
+        showMenu();
+        openMultiplayer();
+        byId('inviteSwitchButton').classList.remove('hidden');
+        return;
+      }catch(_){
+        // 以前の部屋が失効している場合のみ、招待先への参加を続行。
+        roomId='';
+        localStorage.removeItem('yaju.pc.roomId');
+      }
+    }
+    await joinRoomById(id);
+  }catch(error){
+    inviteStatusMessage='招待先に参加できませんでした：'+error.message;
+    showMenu();
+    openMultiplayer();
+    toast(error.message,true);
+  }finally{
+    inviteJoinInFlight=false;
+  }
+}
+
+async function switchToInvitedRoom(){
+  const invite=invitedRoomId();
+  if(!invite || inviteJoinInFlight)return;
+  const button=byId('inviteSwitchButton');
+  button.disabled=true;
+  try{
+    if(roomId){
+      await api('/api/rooms/'+encodeURIComponent(roomId)+'/leave',{method:'POST'});
+      closeRealtime();
+      roomId='';
+      currentState=null;
+      localStorage.removeItem('yaju.pc.roomId');
+    }
+    inviteStatusMessage='';
+    await enterInvitedRoom(invite);
+  }catch(error){
+    inviteStatusMessage='退出または参加に失敗しました：'+error.message;
+    openMultiplayer();
+    toast(error.message,true);
+  }finally{button.disabled=false;}
 }
 
 function bindRoom(id){
