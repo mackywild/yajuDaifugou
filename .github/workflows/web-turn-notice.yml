@@ -5,6 +5,9 @@ on:
     branches: [deskDevlop, refDev]
     paths:
       - 'src/main/resources/static/index.html'
+      - 'src/main/resources/static/styles/**'
+      - 'src/main/resources/static/js/game.js'
+      - 'tests/web-source.cjs'
       - 'src/main/resources/static/rule-theater-scenarios.js'
       - 'src/main/resources/static/rule-theater-timeline.js'
       - 'src/main/resources/static/rule-theater-ui.js'
@@ -32,6 +35,9 @@ on:
   pull_request:
     paths:
       - 'src/main/resources/static/index.html'
+      - 'src/main/resources/static/styles/**'
+      - 'src/main/resources/static/js/game.js'
+      - 'tests/web-source.cjs'
       - 'src/main/resources/static/rule-theater-scenarios.js'
       - 'src/main/resources/static/rule-theater-timeline.js'
       - 'src/main/resources/static/rule-theater-ui.js'
@@ -70,14 +76,14 @@ jobs:
           node-version: '22'
       - name: Test turn notification
         run: node --test tests/turn-notice.test.cjs tests/spectator-mode.test.cjs tests/mobile-play-log.test.cjs tests/multiplayer-rematch.test.cjs tests/multiplayer-rules.test.cjs tests/bgm-volume.test.cjs tests/jack-back-overlay.test.cjs tests/invite-deeplink.test.cjs tests/seven-transfer-yaju.test.cjs tests/turn-order.test.cjs tests/multiplayer-pass-popup.test.cjs tests/solo-suspend.test.cjs tests/rule-theater.test.cjs
-      - name: Validate inline Web JavaScript syntax
+      - name: Validate extracted classic JavaScript syntax
         run: |
           node - <<'NODE'
           const fs = require('node:fs');
-          const text = fs.readFileSync('src/main/resources/static/index.html', 'utf8');
-          const inline = text.match(/<script>\s*([\s\S]*?)<\/script>/);
-          if (!inline) throw new Error('Inline game JavaScript not found');
-          new Function(inline[1]);
+          const html=fs.readFileSync('src/main/resources/static/index.html','utf8');
+          if (!html.includes('<script src="/js/game.js"></script>')) throw Error('Game controller script tag missing');
+          if (!html.includes('href="/styles/game.css"') || !html.includes('href="/styles/rule-theater.css"')) throw Error('Split stylesheets missing');
+          new Function(fs.readFileSync('src/main/resources/static/js/game.js','utf8'));
           new Function(fs.readFileSync('src/main/resources/static/turn-notice.js','utf8'));
           new Function(fs.readFileSync('src/main/resources/static/rule-theater-scenarios.js','utf8'));
           new Function(fs.readFileSync('src/main/resources/static/rule-theater-timeline.js','utf8'));
