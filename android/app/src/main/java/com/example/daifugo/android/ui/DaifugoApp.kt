@@ -4351,7 +4351,7 @@ private fun YajuCutInOverlay(
                 letterSpacing = 3.sp,
             )
             Text(
-                if (cutIn.fromSevenTransfer) "7渡しで野獣確定！"
+                if (cutIn.fromSevenTransfer) "野獣確定"
                 else if (game?.gameMode == "MULTI_YAJU_CHALLENGE") "全員野獣"
                 else "野獣上がり確定",
                 color = Color.White,
