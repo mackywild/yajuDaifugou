@@ -2,56 +2,58 @@ name: Build Three.js Rule Theater
 
 on:
   push:
-    branches: [refDev]
+    branches: [refDev, deskDevlop]
     paths:
       - 'package.json'
       - 'package-lock.json'
       - 'vite.rule-theater.config.mjs'
       - 'src/main/resources/static/js/rule-theater-3d.js'
+      - 'src/main/resources/static/js/rule-theater-3d.bundle.js'
+      - '.github/workflows/build-rule-theater.yml'
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.rule-theater.config.mjs'
+      - 'src/main/resources/static/js/rule-theater-3d.js'
+      - 'src/main/resources/static/js/rule-theater-3d.bundle.js'
       - '.github/workflows/build-rule-theater.yml'
   workflow_dispatch:
 
+# CIは検証専用。GitHub Actionsからリポジトリへの書き込みは行わない。
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: rule-theater-build-${{ github.ref }}
+  group: rule-theater-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/refDev'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout refDev
+      - name: Checkout triggering commit
         uses: actions/checkout@v4
         with:
-          ref: refDev
-          persist-credentials: true
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Generate npm lockfile for pinned dependencies
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Install pinned packages from lockfile
+          cache: npm
+      - name: Install exactly locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Build browser ES module
         run: npm run build:3d
-      - name: Verify bundled runtime is self-contained
+      - name: Verify deployed bundle is self-contained
         run: |
           test -s src/main/resources/static/js/rule-theater-3d.bundle.js
           node --input-type=module --check < src/main/resources/static/js/rule-theater-3d.bundle.js
           if grep -q "from './vendor/three.module.js'" src/main/resources/static/js/rule-theater-3d.bundle.js; then
             echo "Unexpected legacy vendor import"; exit 1
           fi
-      - name: Commit lockfile and deployed bundle
+      - name: Reject stale or uncommitted build artifacts
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json src/main/resources/static/js/rule-theater-3d.bundle.js
-          if ! git diff --cached --quiet; then
-            git commit -m "build: refresh locked dependencies and bundled Three.js theater [skip ci]"
-            git push origin HEAD:refDev
-          fi
+          git diff --exit-code -- package-lock.json src/main/resources/static/js/rule-theater-3d.bundle.js
+          git diff --cached --exit-code -- package-lock.json src/main/resources/static/js/rule-theater-3d.bundle.js
