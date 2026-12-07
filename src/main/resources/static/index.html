@@ -969,6 +969,8 @@ let cpuSequenceToken = 0;
 let spectatorTargetId = null;
 let celebratedRoomId = null;
 let finishCelebrationTimer = null;
+let finishPending = false;
+let finishAnimationToken = 0;
 let collectionCategory='AVATAR';
 const cutinQueue = [];
 const playLog = [];
@@ -2030,8 +2032,11 @@ function render(state){
     }
     playLog.length=0;
     cutinQueue.length=0;
+    cutinBusy=false;
+    byId('cutin').className='cutin hidden';
     pushStateLog.lastKey=null;
     resetSpectatorView();
+    TurnNotice.setBlocked(false);
   }
   syncCompletedMatches(state);
   processEvents(state.events||[]);
@@ -2269,16 +2274,30 @@ function celebrateOwnFinish(state){
   const self=state.players.find(function(p){return p.self;});
   if(!self || !self.rank || celebratedRoomId===state.roomId)return;
   celebratedRoomId=state.roomId;
-  const overlay=byId('finishCelebration');
-  byId('finishCelebrationRank').textContent='RANK '+self.rank+' 確定';
-  overlay.classList.remove('hidden');
-  clearTimeout(finishCelebrationTimer);
-  finishCelebrationTimer=setTimeout(function(){overlay.classList.add('hidden');},2800);
+  finishPending=true;
+  TurnNotice.setBlocked(true);
+  const token=++finishAnimationToken;
+  // Jバック・8切りなど、先に発生したルール演出を全て表示してから上がりを表示。
+  waitForCutins().then(function(){
+    if(token!==finishAnimationToken || !finishPending)return;
+    finishPending=false;
+    const overlay=byId('finishCelebration');
+    byId('finishCelebrationRank').textContent='RANK '+self.rank+' 確定';
+    overlay.classList.remove('hidden');
+    clearTimeout(finishCelebrationTimer);
+    finishCelebrationTimer=setTimeout(function(){
+      if(token!==finishAnimationToken)return;
+      overlay.classList.add('hidden');
+      TurnNotice.setBlocked(cutinBusy || cutinQueue.length>0);
+    },2800);
+  });
 }
 
 function resetSpectatorView(){
   spectatorTargetId=null;
   celebratedRoomId=null;
+  finishPending=false;
+  finishAnimationToken++;
   clearTimeout(finishCelebrationTimer);
   byId('finishCelebration').classList.add('hidden');
 }
@@ -2503,7 +2522,13 @@ function processEvents(events){
 }
 
 function showNextCutin(){
-  if(cutinBusy || !cutinQueue.length)return;
+  if(cutinBusy || !cutinQueue.length){
+    if(!cutinBusy && !finishPending && byId('finishCelebration').classList.contains('hidden')){
+      TurnNotice.setBlocked(false);
+    }
+    return;
+  }
+  TurnNotice.setBlocked(true);
   cutinBusy=true;
   const item=cutinQueue.shift();
   const overlay=byId('cutin');
