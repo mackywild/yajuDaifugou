@@ -108,6 +108,8 @@ data class DaifugoUiState(
     val playGamesDisplayName: String? = null,
     val progress: PlayerProgress = PlayerProgress(),
     val lastEarnedExp: Int = 0,
+    val bgmEnabled: Boolean = true,
+    val bgmVolume: Int = 55,
     val roomId: String? = null,
     val gameState: GameStateDto? = null,
     val selectedCardIndices: Set<Int> = emptySet(),
@@ -140,6 +142,8 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
             serverUrl = DEFAULT_PUBLIC_SERVER_URL,
             playerName = if (initialProgress.profileConfigured) initialProgress.displayName else "",
             progress = initialProgress,
+            bgmEnabled = preferences.getBoolean("bgm_enabled", true),
+            bgmVolume = preferences.getInt("bgm_volume", 55).coerceIn(0, 100),
         )
     )
     val uiState: StateFlow<DaifugoUiState> = _uiState.asStateFlow()
@@ -339,6 +343,17 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
     fun openPresentBox() = update { copy(screen = DaifugoScreen.PRESENT_BOX, errorMessage = null, infoMessage = null) }
 
     fun openSettings() = update { copy(screen = DaifugoScreen.SETTINGS, errorMessage = null, infoMessage = null) }
+
+    fun setBgmEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean("bgm_enabled", enabled).apply()
+        update { copy(bgmEnabled = enabled) }
+    }
+
+    fun setBgmVolume(volume: Int) {
+        val bounded = volume.coerceIn(0, 100)
+        preferences.edit().putInt("bgm_volume", bounded).apply()
+        update { copy(bgmVolume = bounded) }
+    }
 
     fun receivePresent(presentId: String) {
         runCatching { progressRepository.receivePresent(presentId) }
