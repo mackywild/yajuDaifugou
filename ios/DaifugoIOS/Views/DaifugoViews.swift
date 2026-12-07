@@ -635,7 +635,7 @@ private struct RuleCutInOverlay: View {
                     .fontWeight(.black)
                     .foregroundStyle(cutIn.kind == .yajuSevenTransfer ? casinoGold
                         : cutIn.kind == .earlyShot ? Color.red : Color.purple)
-                Text(cutIn.kind == .yajuSevenTransfer ? "7渡しで野獣確定！"
+                Text(cutIn.kind == .yajuSevenTransfer ? "野獣確定"
                      : cutIn.kind == .earlyShot ? "早すぎるッ！" : "バック気持ちいい")
                     .font(.system(size: 40, weight: .black))
                     .multilineTextAlignment(.center)
