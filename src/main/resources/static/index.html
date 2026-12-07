@@ -179,7 +179,8 @@
       border-radius:18px;background:rgba(42,9,12,.96);border:1px solid rgba(227,76,82,.72);
       color:#ffb9be;font-size:1.35rem;font-weight:1000;letter-spacing:.13em;box-shadow:0 12px 42px #000b}
     .cpu-transfer-stack{display:flex;align-items:center;padding-right:18px}.cpu-transfer-stack .card.back{margin-right:-18px}
-    .cutin{position:fixed;inset:0;z-index:2000;background:#000c;display:grid;place-items:center;overflow:hidden}
+    /* ルール演出は自分の番通知(5000)と上がり演出(6000)より前面に出す。 */
+    .cutin{position:fixed;inset:0;z-index:7000;background:#000c;display:grid;place-items:center;overflow:hidden}
     .cutin:before{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(167deg,
       transparent 0 44px,rgba(255,215,105,.07) 45px 49px,transparent 50px 88px);transform:skewY(-4deg)}
     .cutin.jack:before{background:repeating-linear-gradient(167deg,transparent 0 44px,rgba(138,109,255,.13) 45px 50px,transparent 51px 88px)}
