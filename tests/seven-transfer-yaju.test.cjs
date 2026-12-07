@@ -12,7 +12,7 @@ test('seven-transfer Yaju confirmation queues named animation and persistent log
   assert.ok(from >= 0 && to > from, '7-transfer event handler must exist');
   const code = js.slice(from, to);
   assert.match(code,/cutinQueue\.push\(/);
-  assert.match(code,/main:'7渡しで野獣確定！'/);
+  assert.match(code,/main:'野獣確定'/);
   assert.match(code,/playerIds:\[e\.playerId\]/);
   assert.match(code,/players:\[e\.playerName\]/);
   assert.match(code,/playLog\.unshift\(e\.playerName/);
