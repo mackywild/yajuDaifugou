@@ -320,6 +320,29 @@ public class GameRoom {
     }
 
 
+    /** サーバー内の永続チェックポイントからCPU戦を復元する。マルチでは使用しない。 */
+    public void restoreCpuGame(
+            com.example.daifugo.game.save.SoloGameSnapshot snapshot,
+            GameEngine restoredEngine) {
+        if (gameMode != com.example.daifugo.game.mode.GameMode.CPU
+                && gameMode != com.example.daifugo.game.mode.GameMode.YAJU_CHALLENGE) {
+            throw new IllegalStateException("CPU戦のみ復元できます");
+        }
+        if (started || !snapshot.roomId().equals(roomId) || !snapshot.rules().equals(ruleSettings)) {
+            throw new IllegalStateException("保存データと部屋の情報が一致しません");
+        }
+        if (!snapshot.state().getPlayers().stream()
+                .map(Player::getId)
+                .toList().equals(players.stream().map(Player::getId).toList())) {
+            throw new IllegalStateException("プレイヤー構成が一致しません");
+        }
+        gameState = snapshot.state();
+        gameEngine = Objects.requireNonNull(restoredEngine);
+        matchId = snapshot.matchId();
+        started = true;
+        touch();
+    }
+
     /** 現在の対戦に固有のID（待機中はnull）。 */
     public String getMatchId() {
         return matchId;
