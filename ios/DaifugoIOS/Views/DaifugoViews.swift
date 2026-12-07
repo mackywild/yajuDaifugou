@@ -123,6 +123,21 @@ private struct MainMenuView: View {
                     Button("ログアウト", action: viewModel.logout)
                 }
 
+                if viewModel.hasSavedSolo {
+                    Panel("中断中のCPU戦") {
+                        VStack(spacing: 10) {
+                            Text("手札・手番・特殊ルールを保存しています")
+                                .font(.subheadline)
+                            Button("続きから再開 ▶", action: viewModel.resumeSolo)
+                                .fontWeight(.bold)
+                                .frame(maxWidth: .infinity)
+                                .buttonStyle(.borderedProminent)
+                            Button("保存データを削除", role: .destructive, action: viewModel.discardSolo)
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+
                 Button(action: viewModel.openMultiplayer) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("🌐 マルチプレイ").font(.title2.bold())
@@ -390,6 +405,11 @@ private struct GameView: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: 14) {
+                        if game.gameMode == "CPU" || game.gameMode == "YAJU_CHALLENGE" {
+                            Button("保存してメニューへ戻る", action: viewModel.leaveRoom)
+                                .buttonStyle(.bordered)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
                         TurnOrderView(game: game)
                         OpponentsView(game: game)
                         TableView(game: game)
