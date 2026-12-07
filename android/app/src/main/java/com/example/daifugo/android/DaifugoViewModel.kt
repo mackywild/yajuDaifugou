@@ -61,6 +61,7 @@ data class YajuCutIn(
     val id: Long,
     val playerIds: List<String>,
     val playerNames: List<String>,
+    val fromSevenTransfer: Boolean = false,
 )
 
 enum class RuleCutInType {
@@ -118,6 +119,7 @@ data class DaifugoUiState(
     val cpuTurnInProgress: Boolean = false,
     val cpuTurnAnimation: CpuTurnAnimation? = null,
     val cpuActionHistory: List<String> = emptyList(),
+    val multiplayerEventHistory: List<String> = emptyList(),
     val yajuCutIn: YajuCutIn? = null,
     val ruleCutIns: List<RuleCutIn> = emptyList(),
     val errorMessage: String? = null,
@@ -945,6 +947,27 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
                         playerIds = yajuAvailable.map { it.playerId },
                         playerNames = yajuAvailable.map { it.playerName },
                     )
+                )
+            }
+            _audioCues.tryEmit(GameAudioCue.YAJU_AVAILABLE)
+        }
+
+        val fromSevenTransfer = unseen.filter { it.type == "YAJU_SEVEN_TRANSFER" }
+        if (fromSevenTransfer.isNotEmpty()) {
+            val newest = fromSevenTransfer.last()
+            update {
+                copy(
+                    yajuCutIn = YajuCutIn(
+                        id = newest.id,
+                        playerIds = listOf(newest.playerId),
+                        playerNames = listOf(newest.playerName),
+                        fromSevenTransfer = true,
+                    ),
+                    multiplayerEventHistory = (
+                        fromSevenTransfer.asReversed().map {
+                            "${it.playerName}：7渡しで8と10がそろい、野獣対象に確定！"
+                        } + multiplayerEventHistory
+                    ).take(12),
                 )
             }
             _audioCues.tryEmit(GameAudioCue.YAJU_AVAILABLE)
