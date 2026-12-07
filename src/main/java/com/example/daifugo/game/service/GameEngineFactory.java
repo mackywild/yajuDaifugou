@@ -15,6 +15,7 @@ import com.example.daifugo.game.rule.finish.EightFinishRule;
 import com.example.daifugo.game.rule.finish.FinishValidator;
 import com.example.daifugo.game.rule.finish.JokerFinishRule;
 import com.example.daifugo.game.rule.finish.SpadeThreeFinishRule;
+import com.example.daifugo.game.rule.finish.SevenTransferFinishRule;
 import com.example.daifugo.game.rule.finish.TwoFinishRule;
 import com.example.daifugo.game.rule.FinishRule;
 
@@ -58,6 +59,9 @@ public class GameEngineFactory {
             finishRules.add(new JokerFinishRule());
             finishRules.add(new EightFinishRule());
             finishRules.add(new SpadeThreeFinishRule());
+            if (settings.sevenTransfer()) {
+                finishRules.add(new SevenTransferFinishRule());
+            }
         }
 
         return new GameEngine(
