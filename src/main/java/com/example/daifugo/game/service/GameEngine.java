@@ -284,6 +284,7 @@ public class GameEngine {
         }
 
         player.pass();
+        state.emitEvent(com.example.daifugo.game.domain.GameEventType.PASS, player);
 
         if (state.isEarlyShotEligible(playerId)) {
             state.clearEarlyShotEligibility();
