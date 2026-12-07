@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.js';
+import * as THREE from 'three';
 
 /**
  * Three.js 専用のルール実演ステージ。通常対戦の state は一切変更しない。
