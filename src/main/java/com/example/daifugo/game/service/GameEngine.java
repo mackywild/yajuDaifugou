@@ -346,6 +346,7 @@ public class GameEngine {
 
         source.removeCards(transferCards);
         target.addCards(transferCards);
+        state.recordSevenTransfer(source, target, transferCards);
         source.sortHand();
         target.sortHand();
 
