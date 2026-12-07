@@ -741,6 +741,13 @@
       .rule-theater-result{font-size:.68rem}
       .rule-theater-impact{font-size:clamp(1rem,4vw,1.4rem)}
     }
+    /* Canvas は背面、操作情報は最前面。WebGL上でも結果ラベルを読めるようにする。 */
+    .rule-theater-scene.three-active .rule-theater-grid{z-index:4;pointer-events:none}
+    .rule-theater-scene.three-active .rule-theater-grid .rule-theater-zone{opacity:0}
+    .rule-theater-scene.three-active .rule-theater-grid .rule-theater-center{z-index:5;position:relative;
+      background:rgba(3,15,11,.52);padding:7px 5px;border-radius:10px;text-shadow:0 2px 8px #000}
+    .rule-theater-scene.three-active .rule-theater-webgl{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+    .rule-theater-scene.three-active .rule-theater-kicker{z-index:5}
     @media(prefers-reduced-motion:reduce){
       .rule-theater-scene:before,.rule-theater-spark,.rule-theater-burst,
       .rule-theater-impact.revealed,.rule-theater-grid .rule-theater-zone.before.playing .rule-theater-card,
@@ -1766,8 +1773,8 @@ async function restoreOrMenu(){
 }
 
 function showMenu(){
-  if(RuleTheater.isOpen())RuleTheater.close();
   byId('soloResumePanel').classList.toggle('hidden',!localStorage.getItem(SOLO_SAVE_KEY));
+  if(RuleTheater.isOpen())RuleTheater.close();
   resetSpectatorView();
   cancelCpuSequence();
   closeRealtime();
@@ -2574,9 +2581,9 @@ function render(state){
   }
   if(!state.started){renderRoom(state);return;}
   renderGame(state);
-  scheduleAutoPass(state);
   TurnNotice.update(state);
   celebrateOwnFinish(state);
+  scheduleAutoPass(state);
   maybeStartCpuSequence();
 }
 
@@ -2889,7 +2896,7 @@ function openRuleTheater(){RuleTheater.open();}
 function closeRuleTheater(){RuleTheater.close();}
 function nextRuleTheater(){RuleTheater.next();}
 function replayRuleTheater(){RuleTheater.replay();}
-document.addEventListener('keydown',function(e){
+if(typeof document.addEventListener==='function')document.addEventListener('keydown',function(e){
   if(!RuleTheater.isOpen())return;
   if(e.key==='Escape'){e.preventDefault();closeRuleTheater();}
   if(e.key==='ArrowRight'){e.preventDefault();nextRuleTheater();}
