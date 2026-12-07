@@ -49,6 +49,26 @@ class GameStateResponseMapperTest {
         assertTrue(response.getLegalMoves().isEmpty());
     }
 
+    @Test
+    void 七渡し受領カードは受取人にだけ返す() {
+        Player sender = new Player("p1", "Sender");
+        sender.addCard(new Card(Mark.SPADE, Rank.SEVEN));
+        Player receiver = new Player("p2", "Receiver");
+        receiver.addCard(new Card(Mark.HEART, Rank.SIX));
+        GameRoom room = startedRoom(sender, receiver);
+        Card received = new Card(Mark.CLUB, Rank.ACE);
+        room.getGameState().recordSevenTransfer(sender, receiver, List.of(received));
+
+        GameStateResponse receiverState = mapper.map(room, receiver.getId());
+        var notices = receiverState.getSevenTransfer().getReceivedNotices();
+        org.junit.jupiter.api.Assertions.assertEquals(1, notices.size());
+        org.junit.jupiter.api.Assertions.assertEquals("Sender", notices.get(0).sourcePlayerName());
+        org.junit.jupiter.api.Assertions.assertEquals("ACE", notices.get(0).cards().get(0).getRank());
+
+        GameStateResponse senderState = mapper.map(room, sender.getId());
+        assertTrue(senderState.getSevenTransfer().getReceivedNotices().isEmpty());
+    }
+
     private static GameRoom startedRoom(Player first, Player second) {
         GameRoom room = new GameRoom("room");
         room.addPlayer(first);
