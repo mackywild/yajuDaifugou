@@ -11,6 +11,9 @@ public enum GameEventType {
     /** 新たに野獣ルール対象者が発生した。 */
     YAJU_AVAILABLE,
 
+    /** 7渡しで8と10がそろい、新たに野獣対象者になった。 */
+    YAJU_SEVEN_TRANSFER,
+
     /** 野獣上がりに成功した。 */
     YAJU_SUCCESS,
 
