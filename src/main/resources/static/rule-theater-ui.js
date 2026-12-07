@@ -21,8 +21,8 @@ const RuleTheater=(function(){
       node.append(top,center);row.append(node);
     });
   }
-  /** 3Dと軽量CSS版で同じルール定義を使用し、CSS版もカードの行き先を明示する。 */
-  function showFallbackImpact(item,after,impact,burst,sparks){
+  /** すべての描画方式で同一のタイムラインを再生する。 */
+  function showImpact(after,impact,burst,sparks){
     after.classList.add('revealed');
     impact.classList.add('revealed');
     burst.classList.add('active');
@@ -34,85 +34,53 @@ const RuleTheater=(function(){
       sparks.append(particle);
     }
   }
-  function playFallbackTransfer(item,before,after,impact,burst,sparks){
-    // 7は場へ、譲渡カードは次プレイヤーへ。両方を同じ経路で飛ばさない。
-    const cards=before.querySelector('.rule-theater-cards').children;
-    schedule(()=>{
-      if(cards[0])cards[0].classList.add('rule-theater-to-field');
-      el('ruleTheaterResult').textContent='7♣を場に提出';
-    },280);
-    schedule(()=>{
-      renderCards(after,item.after);
-      showFallbackImpact(item,after,impact,burst,sparks);
-      el('ruleTheaterResult').textContent='場：7♣';
-    },1200);
-    schedule(()=>{
-      if(cards[1])cards[1].classList.add('rule-theater-to-recipient');
-      el('ruleTheaterResult').textContent='A♠ → 次の未上がりプレイヤー';
-    },1650);
-  }
-  function playFallbackYaju(item,before,after,impact,burst,sparks){
-    const cards=before.querySelector('.rule-theater-cards').children;
-    const label=after.querySelector('.rule-theater-zone-label');
-    // 対象化はカード提出ではない。最短手札が揃った状態を最初に見せる。
-    label.textContent='対象確定：手札8と10';
-    el('ruleTheaterResult').textContent='手札に8と10を保持';
-    schedule(()=>{
-      showFallbackImpact(item,after,impact,burst,sparks);
-      el('ruleTheaterResult').textContent='野獣対象確定！';
-    },550);
-    schedule(()=>{
-      if(cards[0])cards[0].classList.add('rule-theater-yaju-eight');
-      label.textContent='第1段階：8を出す';
-      el('ruleTheaterResult').textContent='残りの8を全て提出';
-    },1800);
-    schedule(()=>{
-      renderCards(after,[item.cards[0]]);
+  function renderTimelineEvent(event,item,before,after,impact,burst,sparks){
+    const result=el('ruleTheaterResult');
+    if(event.text)result.textContent=event.text;
+    if(event.type==='move'){
+      const cards=before.querySelector('.rule-theater-cards').children;
+      const card=cards[event.index];
+      if(!card)return;
+      if(item.mode==='yaju')card.classList.add(event.index===0?'rule-theater-yaju-eight':'rule-theater-yaju-ten');
+      else if(item.mode==='transfer')card.classList.add(event.to==='recipient'?'rule-theater-to-recipient':'rule-theater-to-field');
+      else if(event.index===0)before.classList.add('playing');
+      return;
+    }
+    if(event.type==='field'){
+      renderCards(after,event.cards);
       after.classList.add('revealed');
-    },2650);
-    schedule(()=>{
-      if(cards[1])cards[1].classList.add('rule-theater-yaju-ten');
-      label.textContent='第2段階：10で上がる';
-      el('ruleTheaterResult').textContent='残りの10を全て提出';
-    },3200);
-    schedule(()=>{
-      renderCards(after,[item.cards[1]]);
-      after.classList.add('revealed');
-      el('ruleTheaterResult').textContent='野獣上がり成功！';
-    },4050);
+      if(item.mode==='yaju'){
+        after.querySelector('.rule-theater-zone-label').textContent=
+          event.at===2650?'第1段階：8を出す':'第2段階：10で上がる';
+      }
+    }
+    if(event.impact)showImpact(after,impact,burst,sparks);
+    if(event.type==='impact')showImpact(after,impact,burst,sparks);
   }
   function restart(){
     clear();
     if(!playing || !items.length)return;
     const item=items[index],before=el('ruleTheaterBefore'),after=el('ruleTheaterAfter');
     const impact=el('ruleTheaterImpact'),burst=el('ruleTheaterBurst'),sparks=el('ruleTheaterSparks');
+    const timeline=window.RuleTheaterTimeline.forRule(item);
     before.classList.remove('playing');after.classList.remove('revealed');
     impact.classList.remove('revealed');burst.classList.remove('active');
     sparks.replaceChildren();
-    // REPLAY・NEXTで以前の場札を残さず、同じ初期状態に戻す。
     after.querySelector('.rule-theater-zone-label').textContent=
       item.mode==='yaju'?'対象確定：手札8と10':item.mode==='transfer'?'場：7のみ':'出した後の場';
     renderCards(before,item.cards);
-    renderCards(after,item.mode==='yaju'||item.mode==='transfer'?[]:item.after);
+    renderCards(after,[]);
     impact.textContent=item.impact;
     el('ruleTheaterResult').textContent=item.context||'発動条件 → 結果';
     if(engine){
-      engine.setRule(item);
-      schedule(()=>{impact.classList.add('revealed');},1550);
+      engine.setRule(item,timeline);
+      schedule(()=>impact.classList.add('revealed'),item.mode==='yaju'?550:1320);
       return;
     }
-    if(item.mode==='transfer'){
-      playFallbackTransfer(item,before,after,impact,burst,sparks);
-      return;
-    }
-    if(item.mode==='yaju'){
-      playFallbackYaju(item,before,after,impact,burst,sparks);
-      return;
-    }
-    // 一般ルールのカード移動は従来のCSSアニメーションを維持。
-    void before.offsetWidth;
-    schedule(()=>{before.classList.add('playing');},280);
-    schedule(()=>showFallbackImpact(item,after,impact,burst,sparks),1320);
+    // CSS のみ: 各イベントを同じ時刻・同じカード・同じ行先で解釈する。
+    timeline.forEach(event=>{
+      schedule(()=>renderTimelineEvent(event,item,before,after,impact,burst,sparks),event.at);
+    });
   }
   function select(next){
     index=(next+items.length)%items.length;
