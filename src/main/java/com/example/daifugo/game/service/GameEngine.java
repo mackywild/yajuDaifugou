@@ -357,11 +357,17 @@ public class GameEngine {
         state.completeSevenTransfer();
 
         /*
-         * 7渡しで手札を全て渡し切った場合も通常上がりとして扱う。
-         * 野獣対象者は8/10保持義務があるため、この経路では上がれない。
+         * 7渡しで残りの手札を全て渡した場合も上がりは確定するが、
+         * 禁止上がり設定がONなら反則順位として最下位の空き順位を付ける。
+         * カードの受け渡し自体を拒否すると手番が進行不能になるため、
+         * transferは正常完了させてから順位だけ反則扱いにする。
          */
         if (source.hasNoCards() && !source.hasFinished()) {
-            assignNormalRank(state, source);
+            if (ruleSettings.forbiddenFinish()) {
+                assignPenaltyRank(state, source);
+            } else {
+                assignNormalRank(state, source);
+            }
         }
 
         if (shouldFinishGame(state)) {
