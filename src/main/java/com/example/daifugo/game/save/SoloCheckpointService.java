@@ -73,9 +73,12 @@ public class SoloCheckpointService {
     /** チェックポイントが存在するルームだけ自動保存する。未登録CPU戦は変更しない。 */
     public void saveIfRegistered(GameRoom room) {
         if (room.getGameMode() != GameMode.CPU && room.getGameMode() != GameMode.YAJU_CHALLENGE) return;
-        if (!roomTokens.containsKey(room.getRoomId())) return;
+        String token = roomTokens.get(room.getRoomId());
+        if (token == null) return;
         synchronized (room) {
-            if (!room.isFinished()) {
+            if (room.isFinished()) {
+                delete(token);
+            } else {
                 String humanId = room.getPlayers().stream()
                         .filter(p -> !p.isCpu()).findFirst().orElseThrow().getId();
                 save(room, humanId);
