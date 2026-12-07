@@ -45,6 +45,11 @@ public class YajuRuleService {
      * @return 今回新規対象化された場合true
      */
     public boolean activateIfEligible(GameState state, Player player) {
+        return activateIfEligible(state, player, false);
+    }
+
+    /** 7渡しでの新規確定を通常配牌とは異なるイベントとして発行する。 */
+    public boolean activateIfEligible(GameState state, Player player, boolean fromSevenTransfer) {
         Objects.requireNonNull(state, "state must not be null");
         Objects.requireNonNull(player, "player must not be null");
 
@@ -55,7 +60,9 @@ public class YajuRuleService {
         if (countRank(player.getHand(), Rank.EIGHT) >= 1
                 && countRank(player.getHand(), Rank.TEN) >= 1) {
             player.activateYaju();
-            state.emitEvent(GameEventType.YAJU_AVAILABLE, player);
+            state.emitEvent(fromSevenTransfer
+                    ? GameEventType.YAJU_SEVEN_TRANSFER
+                    : GameEventType.YAJU_AVAILABLE, player);
             return true;
         }
 
