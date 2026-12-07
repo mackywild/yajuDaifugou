@@ -711,7 +711,8 @@ class DaifugoViewModel(application: Application) : AndroidViewModel(application)
         lastHandledEventId = 0L
         stopRoomRealtime()
         val restored = localCpu.restoreCheckpoint(snapshot)
-        update { copy(cpuActionHistory = emptyList(), cpuTurnAnimation = null,
+        lastHandledEventId = restored.events.maxOfOrNull { it.id } ?: 0L
+        update { copy(gameState = restored, cpuActionHistory = emptyList(), cpuTurnAnimation = null,
             cpuTurnInProgress = false, yajuCutIn = null, ruleCutIns = emptyList()) }
         applyGameState(restored)
         startCpuTurnSequence()
