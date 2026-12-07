@@ -3,13 +3,10 @@ package com.example.daifugo.game.service;
 import java.util.List;
 import java.util.Objects;
 
-import com.example.daifugo.game.domain.Card;
 import com.example.daifugo.game.domain.Deck;
 import com.example.daifugo.game.domain.GamePhase;
 import com.example.daifugo.game.domain.GameState;
-import com.example.daifugo.game.domain.Mark;
 import com.example.daifugo.game.domain.Player;
-import com.example.daifugo.game.domain.Rank;
 
 
 /**
@@ -19,8 +16,6 @@ import com.example.daifugo.game.domain.Rank;
  * 手札の並び替え、開始プレイヤーの決定を行う。
  */
 public class GameInitializer {
-    private static final Card START_CARD =
-            new Card(Mark.DIAMOND, Rank.THREE);
 
     private final int jokerCount;
 
@@ -39,8 +34,8 @@ public class GameInitializer {
      *
      * 指定されたジョーカー枚数でデッキを生成し、
      * 各プレイヤーへカードを配布する。
-     * 配布後、ダイヤの3を持つプレイヤーを
-     * 最初の手番として設定してゲームを開始する。
+     * 配布後、待機画面に表示されたプレイヤー順の先頭を
+     * 最初の手番としてゲームを開始する。
      *
      * @param state 初期化対象のゲーム状態
      * @throws NullPointerException stateがnullの場合
@@ -70,10 +65,9 @@ public class GameInitializer {
         for (Player player : state.getPlayers()) {
              player.sortHand();
         }
-        int firstPlayerIndex =
-            findFirstPlayerIndex(state.getPlayers());
-
-        state.changeCurrentPlayer(firstPlayerIndex);
+        // 待機画面の一覧（シャッフル後を含む）が唯一の進行順。
+        // GameState は先頭のプレイヤー（index 0）から開始する。
+        state.changeCurrentPlayer(0);
         state.start();
     }
 
@@ -90,18 +84,6 @@ public class GameInitializer {
         for (int i = 0; i < players.size(); i++) {
             players.get(i).addCards(dealtCards.get(i));
         }
-    }
-
-    private int findFirstPlayerIndex(List<Player> players) {
-        for (int i = 0; i < players.size(); i++) {
-            if (players.get(i).getHand().contains(START_CARD)) {
-                return i;
-            }
-        }
-
-        throw new IllegalStateException(
-            "ダイヤの3を持つプレイヤーが存在しません"
-        );
     }
 
     private void validateState(GameState state) {
