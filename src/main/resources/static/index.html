@@ -2775,7 +2775,7 @@ function renderTurnOrder(state){
 
 /* ルール解説は実ゲーム状態を変更しない独立デモ。サーバーへ操作を送らない。 */
 const RuleTheater=(function(){
-  const samples=window.RuleTheaterScenarios||[];
+  const samples=typeof window==='undefined'?[]:(window.RuleTheaterScenarios||[]);
   let items=[],index=0,timers=[],playing=false,previousFocus=null;
   let engine=null,engineLoading=null,engineGeneration=0;
   const el=id=>document.getElementById(id);
