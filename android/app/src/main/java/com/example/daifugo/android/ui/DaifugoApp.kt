@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -179,16 +180,20 @@ fun DaifugoApp(viewModel: DaifugoViewModel) {
     val menuBgmActive = state.screen != DaifugoScreen.GAME &&
         state.screen != DaifugoScreen.RESULT
 
-    LaunchedEffect(menuBgmActive) {
-        if (menuBgmActive) {
+    LaunchedEffect(state.bgmVolume) {
+        YajuAudioPlayer.setBgmVolume(state.bgmVolume)
+    }
+
+    LaunchedEffect(menuBgmActive, state.bgmEnabled) {
+        if (menuBgmActive && state.bgmEnabled) {
             YajuAudioPlayer.startMenuBgm(context)
         } else {
             YajuAudioPlayer.stopMenuBgm()
         }
     }
 
-    LaunchedEffect(yajuBgmActive) {
-        if (yajuBgmActive) {
+    LaunchedEffect(yajuBgmActive, state.bgmEnabled) {
+        if (yajuBgmActive && state.bgmEnabled) {
             YajuAudioPlayer.startBgm(context)
         } else {
             YajuAudioPlayer.stopBgm()
@@ -280,12 +285,7 @@ fun DaifugoApp(viewModel: DaifugoViewModel) {
                             )
                             DaifugoScreen.COLLECTION -> CollectionScreen(state, viewModel)
                             DaifugoScreen.PRESENT_BOX -> PresentBoxScreen(state, viewModel)
-                            DaifugoScreen.SETTINGS -> MenuPlaceholderScreen(
-                                title = "SYSTEM",
-                                subtitle = "設定",
-                                description = "BGM・SE・演出などを設定する。",
-                                onBack = viewModel::backToMenu,
-                            )
+                            DaifugoScreen.SETTINGS -> BgmSettingsScreen(state, viewModel)
                             DaifugoScreen.ROOM -> RoomScreen(state, viewModel)
                             DaifugoScreen.GAME -> GameScreen(state, viewModel)
                             DaifugoScreen.RESULT -> ResultScreen(state, viewModel)
@@ -2853,6 +2853,49 @@ private fun PlayerLobbyRow(player: PlayerDto, seat: Int) {
 }
 
 @Composable
+private fun BgmVolumeControl(state: DaifugoUiState, viewModel: DaifugoViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("BGM", fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Switch(checked = state.bgmEnabled, onCheckedChange = viewModel::setBgmEnabled)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("音量", style = MaterialTheme.typography.labelMedium)
+            Slider(
+                value = state.bgmVolume.toFloat(),
+                onValueChange = { viewModel.setBgmVolume(it.toInt()) },
+                valueRange = 0f..100f,
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            )
+            Text("${state.bgmVolume}%", fontWeight = FontWeight.Bold, color = CasinoGold)
+        }
+        Text("BGMのみ調整します。効果音には影響しません。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun BgmSettingsScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item {
+            TextButton(onClick = viewModel::backToMenu) { Text("‹ BACK") }
+            Text("BGM設定", style = MaterialTheme.typography.headlineMedium)
+        }
+        item {
+            CasinoPanel(title = "サウンド設定") {
+                BgmVolumeControl(state, viewModel)
+            }
+        }
+    }
+}
+
+@Composable
 private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
     val game = state.gameState ?: return
     val self = game.selfPlayer ?: return
@@ -2923,6 +2966,19 @@ private fun GameScreen(state: DaifugoUiState, viewModel: DaifugoViewModel) {
                                 letterSpacing = 1.5.sp,
                             )
                         }
+                    }
+                }
+
+                item {
+                    var bgmSettingsOpen by remember { mutableStateOf(false) }
+                    CasinoPanel(title = "♫ BGM設定") {
+                        OutlinedButton(
+                            onClick = { bgmSettingsOpen = !bgmSettingsOpen },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(if (bgmSettingsOpen) "閉じる" else "音量・再生設定を開く")
+                        }
+                        if (bgmSettingsOpen) BgmVolumeControl(state, viewModel)
                     }
                 }
 
