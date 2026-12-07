@@ -4343,13 +4343,15 @@ private fun YajuCutInOverlay(
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                "YAJU CHANCE",
-                color = Color(0xFFFFD56A),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 3.sp,
-            )
+            if (!cutIn.fromSevenTransfer) {
+                Text(
+                    "YAJU CHANCE",
+                    color = Color(0xFFFFD56A),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 3.sp,
+                )
+            }
             Text(
                 if (cutIn.fromSevenTransfer) "野獣確定"
                 else if (game?.gameMode == "MULTI_YAJU_CHALLENGE") "全員野獣"
@@ -4388,17 +4390,19 @@ private fun YajuCutInOverlay(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Surface(
-                color = Color(0xFFFFD56A),
-                shape = RoundedCornerShape(100.dp),
-            ) {
-                Text(
-                    "8  →  10",
-                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 9.dp),
-                    color = Color(0xFF241707),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
-                )
+            if (!cutIn.fromSevenTransfer) {
+                Surface(
+                    color = Color(0xFFFFD56A),
+                    shape = RoundedCornerShape(100.dp),
+                ) {
+                    Text(
+                        "8  →  10",
+                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 9.dp),
+                        color = Color(0xFF241707),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
             }
         }
     }
