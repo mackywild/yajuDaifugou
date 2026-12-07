@@ -10,6 +10,10 @@ on:
       - 'src/main/resources/static/rule-theater-ui.js'
       - 'src/main/resources/static/js/rule-theater-3d.js'
       - 'src/main/resources/static/js/vendor/**'
+      - 'src/main/resources/static/js/rule-theater-3d.bundle.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.rule-theater.config.mjs'
       - 'tests/rule-theater.test.cjs'
       - 'src/main/resources/static/turn-notice.js'
       - 'tests/turn-notice.test.cjs'
@@ -56,7 +60,7 @@ permissions:
 jobs:
   turn-notice:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,3 +85,10 @@ jobs:
           NODE
       - name: Validate Three.js module syntax
         run: node --input-type=module --check < src/main/resources/static/js/rule-theater-3d.js
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Rebuild rule theater for reproducibility
+        run: |
+          npm run build:3d
+          git diff --exit-code -- src/main/resources/static/js/rule-theater-3d.bundle.js
+          node --input-type=module --check < src/main/resources/static/js/rule-theater-3d.bundle.js
