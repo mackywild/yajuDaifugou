@@ -149,9 +149,9 @@ function fallbackFixture(){
   return {before,after,impact,burst,sparks,label,renderCards,runTo,...methods};
 }
 test('CSS 7-transfer moves seven to field and gift card to recipient independently',()=>{
-  const f=fallbackFixture(),scenario=scenario('sevenTransfer');
-  f.renderCards(f.before,scenario.cards);
-  f.playFallbackTransfer(scenario,f.before,f.after,f.impact,f.burst,f.sparks);
+  const f=fallbackFixture(),item=scenario('sevenTransfer');
+  f.renderCards(f.before,item.cards);
+  f.playFallbackTransfer(item,f.before,f.after,f.impact,f.burst,f.sparks);
   f.runTo(280);
   assert.ok(f.before.row.children[0].classList.contains('rule-theater-to-field'));
   assert.ok(!f.before.row.children[1].classList.contains('rule-theater-to-recipient'));
@@ -164,9 +164,9 @@ test('CSS 7-transfer moves seven to field and gift card to recipient independent
   assert.match(f.label.textContent,/次の未上がりプレイヤー/);
 });
 test('CSS Yaju fallback first activates, then submits eight, then ten',()=>{
-  const f=fallbackFixture(),scenario=scenario('yaju');
-  f.renderCards(f.before,scenario.cards);
-  f.playFallbackYaju(scenario,f.before,f.after,f.impact,f.burst,f.sparks);
+  const f=fallbackFixture(),item=scenario('yaju');
+  f.renderCards(f.before,item.cards);
+  f.playFallbackYaju(item,f.before,f.after,f.impact,f.burst,f.sparks);
   assert.deepEqual(f.before.row.children.map(c=>c.rank),['EIGHT','TEN']);
   f.runTo(550);
   assert.equal(f.label.textContent,'野獣対象確定！');
