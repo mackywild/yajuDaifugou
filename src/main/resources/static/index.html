@@ -106,8 +106,8 @@
 
       <div id="soloResumePanel" class="panel p24 hidden" style="margin-top:16px;border-color:rgba(216,184,90,.6)">
         <div class="eyebrow">SAVED GAME</div>
-        <h3 style="margin:8px 0">中断したCPU戦があります</h3>
-        <p class="mini">手札・順番・特殊ルールを保存しています。続きから再開できます。</p>
+        <h3 style="margin:8px 0">中断したゲームがあります</h3>
+        <p class="mini">中断したゲームを遊ぼう！</p>
         <div class="actions" style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn gold" onclick="resumeSoloGame()">続きから再開 ▶</button>
           <button class="btn dark" onclick="discardSoloGame()">保存データを削除</button>
@@ -196,7 +196,7 @@
             <button class="btn gold wide" onclick="createRoom()">通常マルチ ▶</button>
             <div style="height:8px"></div>
             <button class="btn red wide" onclick="createAllYajuRoom()">全員野獣チャレンジ ▶</button>
-            <p class="mini" style="margin:8px 2px 0">2～4人限定。全員の初期手札に8 + 10を保証。</p>
+            <p class="mini" style="margin:8px 2px 0">2～4人限定。みんなでやりますねすぎぃ！！</p>
           </div>
           <div class="form-section">
             <h3>JOIN ROOM</h3>
@@ -411,12 +411,12 @@
 <div id="ruleTheater" class="rule-theater hidden" role="dialog" aria-modal="true" aria-labelledby="ruleTheaterTitle">
   <div class="rule-theater-panel">
     <div class="rule-theater-head">
-      <div><div class="eyebrow">YAJU RULE THEATER</div><h2 id="ruleTheaterTitle">実戦3Dルール図鑑</h2></div>
+      <div><div class="eyebrow">YAJU RULE THEATER</div><h2 id="ruleTheaterTitle">ルール図鑑</h2></div>
       <button type="button" class="btn dark" onclick="closeRuleTheater()">✕ CLOSE</button>
     </div>
     <div id="ruleTheaterTabs" class="rule-theater-nav" aria-label="ルール一覧"></div>
     <div id="ruleTheaterScene" class="rule-theater-scene">
-      <div class="rule-theater-kicker">HOW TO ACTIVATE · MINIMUM HAND</div>
+      <div class="rule-theater-kicker">HOW TO ACTIVATE</div>
       <div class="rule-theater-burst" id="ruleTheaterBurst"></div>
       <div class="rule-theater-sparks" id="ruleTheaterSparks"></div>
       <div class="rule-theater-grid">
